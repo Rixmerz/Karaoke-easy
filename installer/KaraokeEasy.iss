@@ -33,6 +33,7 @@ Name: "english"; MessagesFile: "compiler:Default.isl"
 
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"
+Name: "gpu"; Description: "Aceleración NVIDIA: procesar canciones mucho más rápido (la app descarga ≈3,7 GB en segundo plano al abrirla)"; GroupDescription: "Tarjeta gráfica detectada:"; Check: HasNvidia
 Name: "showdetails"; Description: "Mostrar detalles técnicos durante la instalación (archivos que se copian)"; GroupDescription: "Opciones avanzadas:"; Flags: unchecked
 
 [Files]
@@ -42,6 +43,9 @@ Source: "..\dist\KaraokeEngine\*"; DestDir: "{app}\engine"; Excludes: "\_interna
 #else
 Source: "..\dist\KaraokeEngine\*"; DestDir: "{app}\engine"; Flags: ignoreversion recursesubdirs createallsubdirs
 #endif
+
+[UninstallDelete]
+Type: files; Name: "{app}\engine\auto_gpu.flag"
 
 [InstallDelete]
 ; versiones 1.x: el motor estaba en la raíz de la app
@@ -73,8 +77,37 @@ begin
   end;
 end;
 
+var
+  NvidiaChecked, NvidiaFound: Boolean;
+
+// ¿Hay una tarjeta NVIDIA? (consulta WMI con PowerShell, una sola vez)
+function HasNvidia: Boolean;
+var
+  Code: Integer;
+begin
+  if not NvidiaChecked then
+  begin
+    NvidiaChecked := True;
+    NvidiaFound := Exec(ExpandConstant('{sys}\WindowsPowerShell\v1.0\powershell.exe'),
+      '-NoProfile -NonInteractive -Command "if ((Get-CimInstance Win32_VideoController).Name -match ''NVIDIA'') { exit 0 } else { exit 1 }"',
+      '', SW_HIDE, ewWaitUntilTerminated, Code) and (Code = 0);
+  end;
+  Result := NvidiaFound;
+end;
+
 procedure CurStepChanged(CurStep: TSetupStep);
+var
+  Flag: String;
 begin
   if (CurStep = ssInstall) and not WizardIsTaskSelected('showdetails') then
     WizardForm.FilenameLabel.Visible := False;
+  if CurStep = ssPostInstall then
+  begin
+    // La app lee este archivo al abrirse y descarga el Motor GPU en segundo plano
+    Flag := ExpandConstant('{app}\engine\auto_gpu.flag');
+    if HasNvidia and WizardIsTaskSelected('gpu') then
+      SaveStringToFile(Flag, '1', False)
+    else
+      DeleteFile(Flag);
+  end;
 end;

@@ -307,3 +307,44 @@ def should_retry_on_cpu(state, step, cancelled=False):
     if cancelled or state != "error":
         return False
     return step in (None, "separate", "lyrics", "sync")
+
+
+AUTO_FLAG = "auto_gpu.flag"  # lo escribe el instalador si el usuario dejó marcada "Aceleración NVIDIA"
+
+
+def auto_install_requested(engine_dir=None) -> bool:
+    import sys
+    d = Path(engine_dir) if engine_dir else Path(sys.executable).parent
+    return (d / AUTO_FLAG).exists()
+
+
+def needs_auto_download(st: dict) -> bool:
+    """¿Hay que bajar (o actualizar) el Motor GPU sin preguntar? Solo con NVIDIA y driver suficiente."""
+    if not st.get("nvidia") or not st.get("driver_ok"):
+        return False
+    if not st.get("installed"):
+        return True
+    return "otra versión" in (st.get("reason") or "")
+
+
+def auto_install_in_background(engine_dir=None, start=None):
+    """Tras instalar con la casilla marcada: espera la detección y descarga el Motor GPU en segundo plano.
+    No repite si falla (el usuario puede reintentar desde Ajustes)."""
+    from . import edition
+    if edition.current() != "direct" or not auto_install_requested(engine_dir):
+        return
+
+    def run():
+        import time
+        for _ in range(240):  # hasta 2 min esperando la detección/autoprueba
+            if not SELECTOR._probing and SELECTOR.gpus is not None:
+                break
+            time.sleep(0.5)
+        st = SELECTOR.public()
+        if needs_auto_download(st):
+            if start is None:
+                from .downloads import start_gpu
+                start_gpu()
+            else:
+                start()
+    threading.Thread(target=run, daemon=True).start()

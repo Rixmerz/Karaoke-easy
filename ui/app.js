@@ -518,6 +518,28 @@ async function refreshGpu() {
   if ((busy || g.checking) && !GPU_POLL) GPU_POLL = setInterval(refreshGpu, 1000);
   if (!busy && !g.checking && GPU_POLL) { clearInterval(GPU_POLL); GPU_POLL = null; if (d.state === "done" && g.using === "gpu") toast("Motor GPU listo", "ok"); }
 }
+// Descarga automática del Motor GPU (pedida en el instalador): avisar del progreso sin bloquear la app
+async function watchGpuDownload() {
+  let announced = false;
+  for (let i = 0; i < 2000; i++) {
+    await new Promise(r => setTimeout(r, i < 30 ? 2000 : 5000));
+    let g; try { g = await api("gpu"); } catch (e) { continue; }
+    const d = g.download || {}, busy = d.state === "running" || d.state === "extracting";
+    const tag = $("gpuTag");
+    if (busy) {
+      if (!announced) { toast("Descargando la aceleración NVIDIA en segundo plano. Puedes seguir usando la app.", "ok", 6000); announced = true; }
+      tag.hidden = false; tag.textContent = `GPU ${Math.round((d.progress || 0) * 100)} %`;
+    } else {
+      tag.hidden = true;
+      if (announced) {
+        if (d.state === "done") toast(g.using === "gpu" ? `Aceleración NVIDIA lista: ${g.device_name || "GPU"}` : "Motor GPU instalado, pero no se pudo usar: " + (g.reason || "ver Ajustes"), g.using === "gpu" ? "ok" : "err", 7000);
+        else if (d.state === "error") toast("No se pudo descargar la aceleración NVIDIA: " + (d.error || "") + " (reintenta en Ajustes)", "err", 7000);
+        return;
+      }
+      if (i > 60) return;  // nada en curso tras ~2-3 min: no hay descarga automática
+    }
+  }
+}
 $("sGpuBtn").onclick = async () => { const r = await api("gpu/download", {}); if (r.error) toast(r.error, "err"); refreshGpu(); };
 $("sUseGpu").onchange = async () => { await api("settings", { use_gpu: $("sUseGpu").checked }); refreshGpu(); };
 
@@ -663,6 +685,7 @@ async function boot() {
   splash("Cargando tu biblioteca…");
   await loadLibrary();
   $("splash").classList.add("hide"); setTimeout(() => $("splash").remove(), 400);
+  watchGpuDownload();
   try { if (!localStorage.getItem("ke_onboarded") && !window.SELFTEST) onboarding(); } catch (e) { }
   pollJobs(); setInterval(pollJobs, 1000);
   setTimeout(() => checkUpdate(false), 4000);

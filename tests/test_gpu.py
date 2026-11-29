@@ -316,3 +316,16 @@ def test_ci_manifest_tool_matches_client(tmp_path):
     assert m["sha256"] == _sha(data) and len(downloads.check_manifest(m, "2.0.0")) == 3
     files = [tmp_path / p["name"] for p in m["parts"]]
     assert downloads.reassemble(files, tmp_path / "out.zip", m["sha256"]).read_bytes() == data
+
+
+def test_descarga_automatica_solo_con_nvidia_y_bandera(tmp_path, monkeypatch):
+    from karaoke_easy import gpu
+    base = {"nvidia": True, "driver_ok": True, "installed": False, "reason": ""}
+    assert gpu.needs_auto_download(base)
+    assert not gpu.needs_auto_download({**base, "nvidia": False})
+    assert not gpu.needs_auto_download({**base, "driver_ok": False})
+    assert not gpu.needs_auto_download({**base, "installed": True, "reason": "listo"})
+    assert gpu.needs_auto_download({**base, "installed": True, "reason": "El Motor GPU es de otra versión"})
+    assert not gpu.auto_install_requested(tmp_path)
+    (tmp_path / gpu.AUTO_FLAG).write_text("1")
+    assert gpu.auto_install_requested(tmp_path)

@@ -26,6 +26,7 @@ def main(argv):
     jobs = JobManager()
     from . import gpu
     gpu.SELECTOR.refresh()  # detectar NVIDIA + autoprueba del Motor GPU, en segundo plano
+    gpu.auto_install_in_background()  # si el instalador lo pidió: bajar el Motor GPU sin preguntar
     from . import license
     license.manager().revalidate_in_background()  # como mucho cada 7 días; sin conexión no pasa nada
     httpd, url = server.start(port=port, token=token, jobs=jobs)
