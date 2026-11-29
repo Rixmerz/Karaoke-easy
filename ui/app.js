@@ -607,10 +607,11 @@ async function refreshLicense() {
     $("sLicBuy").hidden = ev; $("sLicBuy").textContent = "Comprar licencia Eventos";
     return;
   }
-  if (LIC.state === "trial") { b.hidden = false; b.textContent = `Prueba: ${LIC.days_left} ${LIC.days_left === 1 ? "día" : "días"}`; }
+  if (LIC.state === "beta") { b.hidden = false; b.textContent = "Beta"; }
+  else if (LIC.state === "trial") { b.hidden = false; b.textContent = `Prueba: ${LIC.days_left} ${LIC.days_left === 1 ? "día" : "días"}`; }
   else if (LIC.state === "unlicensed" || LIC.state === "reconnect") { b.hidden = false; b.textContent = LIC.state === "reconnect" ? "Verificar licencia" : "Sin licencia"; }
   else b.hidden = true;
-  const st = LIC.state === "trial" ? `Prueba gratuita: ${LIC.days_left} ${LIC.days_left === 1 ? "día restante" : "días restantes"} (todas las funciones)`
+  const st = LIC.state === "beta" ? "Versión experimental: todas las funciones, sin licencia" : LIC.state === "trial" ? `Prueba gratuita: ${LIC.days_left} ${LIC.days_left === 1 ? "día restante" : "días restantes"} (todas las funciones)`
     : LIC.state === "unlicensed" ? "Sin licencia: puedes cantar tus canciones, pero no crear nuevas"
     : LIC.state === "reconnect" ? "Hace más de 30 días que no se verifica tu licencia. Conéctate a internet y pulsa Verificar."
     : `Plan ${LIC.label} · clave ${LIC.key_hint}`;
@@ -620,6 +621,7 @@ async function refreshLicense() {
   $("sLicDeact").hidden = $("sLicCheck").hidden = !has;
   $("sLicBuy").hidden = LIC.state === "eventos";
   $("sLicBuy").textContent = LIC.state === "profesor" ? "Pasar a Eventos" : "Comprar";
+  if (LIC.state === "beta") $("sLicKey").hidden = $("sLicAct").hidden = $("sLicBuy").hidden = true;
 }
 $("licBadge").onclick = () => { go("settings"); };
 $("sLicBuy").onclick = openBuy;

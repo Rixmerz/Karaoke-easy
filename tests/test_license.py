@@ -233,3 +233,12 @@ def test_server_endpoints_and_gating(mk, tmp_path):
         assert call("api/license/deactivate", {})[1]["state"] == "unlicensed"
     finally:
         httpd.shutdown()
+
+
+def test_sin_tienda_es_beta_sin_bloqueo(tmp_path, monkeypatch):
+    monkeypatch.setattr(L, "LS_STORE_ID", None)
+    clock = Clock()
+    m = L.LicenseManager(folder=tmp_path, client=FakeLS(), clock=clock, fingerprint="fp")
+    clock.t += 400 * 86400
+    st = m.status()
+    assert st["state"] == "beta" and all(st["features"].values())

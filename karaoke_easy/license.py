@@ -48,6 +48,7 @@ HTTP_TIMEOUT = 15
 #   batch  : poner muchas canciones en cola (sin límite)
 #   party  : modo fiesta y segunda pantalla
 FEATURES = {
+    "beta":       {"create": True,  "batch": True,  "party": True},   # sin tienda configurada: versión experimental
     "trial":      {"create": True,  "batch": True,  "party": True},
     "steam":      {"create": True,  "batch": False, "party": True},   # compra en Steam: uso personal
     "eventos":    {"create": True,  "batch": True,  "party": True},
@@ -240,6 +241,9 @@ class LicenseManager:
             if lic and lic["tier"] == "eventos" and now - lic.get("validated_at", 0) <= OFFLINE_GRACE:
                 return self._public("eventos", lic=lic)
             return self._public("steam", lic=lic)
+        if LS_STORE_ID is None:
+            # Versión experimental: sin tienda configurada no se puede comprar, así que no se cobra ni se bloquea.
+            return self._public("beta")
         trial_start = self.trial_start()  # la prueba cuenta desde el primer uso, haya licencia o no
         lic = self._license()
         if lic:
@@ -253,7 +257,7 @@ class LicenseManager:
         return self._public("unlicensed", days_left=0)
 
     def _public(self, state, lic=None, days_left=None):
-        labels = {"trial": "Prueba", "reconnect": "Conéctate a internet para verificar tu licencia",
+        labels = {"beta": "Beta", "trial": "Prueba", "reconnect": "Conéctate a internet para verificar tu licencia",
                   "unlicensed": "Sin licencia"}
         out = {"state": state, "label": TIER_NAMES.get(state) or labels[state],
                "tier": lic["tier"] if lic else None, "features": dict(FEATURES[state]),
