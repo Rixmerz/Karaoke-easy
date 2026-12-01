@@ -98,7 +98,7 @@ $("back").onclick=closePlayer;
 function setSide(on){$("side").classList.toggle("open",on);$("listBtn").classList.toggle("on",on)}
 $("listBtn").onclick=()=>setSide(!$("side").classList.contains("open"));$("sideClose").onclick=()=>setSide(false);
 function setEdit(on){if(!on&&dirty&&!confirm("Hay cambios sin guardar en la sincronía. ¿Salir sin guardar?\n(Pulsa Cancelar y luego Guardar para conservarlos)"))return;
-  editMode=on;$("edit").classList.toggle("open",on);$("editBtn").classList.toggle("on",on);$("player").classList.toggle("editing",on);setSide(on);updEditCur()}
+  editMode=on;$("edit").classList.toggle("open",on);$("editBtn").classList.toggle("on",on);$("player").classList.toggle("editing",on);if(on)setSide(false);if(typeof TL!=="undefined")TL.onOpen(on);updEditCur()}
 $("editBtn").onclick=()=>setEdit(!editMode);$("editClose").onclick=()=>setEdit(false);
 $("eLm").onclick=()=>nudge(-0.05,false);$("eLp").onclick=()=>nudge(0.05,false);$("eAm").onclick=()=>nudge(-0.05,true);$("eAp").onclick=()=>nudge(0.05,true);$("eTap").onclick=()=>tapNext();
 let lastCur=-2;function updEditCur(){if(!editMode)return;const i=Math.max(0,curLine(inst.currentTime+0.3));lastCur=i;const l=lines[i];$("eCurTxt").textContent=l?`${i+1}. ${l.map(w=>w.w).join(" ")}  (${fmt(l[0].s)})`:"—"}
@@ -144,7 +144,7 @@ let idleT;document.addEventListener("mousemove",()=>{$("player").classList.remov
 // ---------- Dibujo de la letra ----------
 function renderLine(el,line,t){
   if(!line){el.innerHTML="";el.dataset.k="";return}
-  const key=line[0].s+"|"+line.length+"|"+line[0].w;
+  const key=line[0].s+"|"+line.map(w=>w.w).join(" ");
   if(el.dataset.k!==key){el.dataset.k=key;el.innerHTML="";for(const w of line){const s=document.createElement("span");s.className="w";s.textContent=w.w;el.appendChild(s)}}
   const spans=el.children;
   for(let i=0;i<line.length;i++){const w=line[i],nx=i+1<line.length?line[i+1].s:w.e,sung=Math.max(w.e,w.s+.05),end=nx-sung>.25?sung:nx;let p=(t-w.s)/Math.max(.05,end-w.s);p=Math.max(0,Math.min(1,p));spans[i].style.setProperty("--p",p)}
