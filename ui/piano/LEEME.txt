@@ -1,0 +1,4 @@
+Salamander Grand Piano V3 (capa de velocidad 8), por Alexander Holm.
+Licencia: Creative Commons Attribution 3.0 (CC BY 3.0) - https://creativecommons.org/licenses/by/3.0/
+Fuente: https://archive.org/details/SalamanderGrandPianoV3 (vía el paquete npm @audio-samples/piano-mp3-velocity8)
+"s" en el nombre = sostenido (Ds3 = Re#3).

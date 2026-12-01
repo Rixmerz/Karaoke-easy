@@ -13,6 +13,7 @@
     <nav class="nav">
       <button data-view="library" class="on"><span class="ico"><i data-icon="library"></i></span><span class="lbl">Biblioteca</span></button>
       <button data-view="new"><span class="ico"><i data-icon="plus"></i></span><span class="lbl">Nueva canción</span></button>
+      <button data-view="warmup"><span class="ico"><i data-icon="music"></i></span><span class="lbl">Calentamiento</span></button>
       <button data-view="jobs"><span class="ico"><i data-icon="loader-circle"></i></span><span class="lbl">En proceso</span><span class="badge" id="jobsBadge" hidden>0</span></button>
       <button data-view="settings"><span class="ico"><i data-icon="settings"></i></span><span class="lbl">Ajustes</span></button>
     </nav>
@@ -88,6 +89,34 @@
       <div class="jobs" id="jobsList"></div>
       <div class="empty" id="jobsEmpty"><div class="big"><i data-icon="sparkles" data-size="52"></i></div><h2>Nada en proceso</h2><p>Las canciones que añadas aparecerán aquí mientras se preparan.</p>
         <button class="btn pri" data-go="new"><i data-icon="plus"></i> Nueva canción</button></div>
+    </section>
+
+    <!-- CALENTAMIENTO -->
+    <section class="view" id="v-warmup">
+      <div class="head"><div class="grow"><h1>Calentamiento</h1><p class="sub">Prepara la voz antes de cantar, con un piano de cola que te acompaña.</p></div></div>
+      <div class="wu">
+        <div class="wu-list" id="wuList"></div>
+        <div class="wu-main">
+          <p class="wu-desc" id="wuDesc"></p>
+          <div class="wu-opts" id="wuOpts">
+            <label>Voz <select id="wuRange"><option value="low">Grave</option><option value="mid">Media</option><option value="high">Aguda</option></select></label>
+            <label>Recorrido <select id="wuDir"><option value="updown">Subir y bajar</option><option value="up">Solo subir</option><option value="down">Solo bajar</option></select></label>
+            <label>Tempo <input type="range" id="wuBpm" min="60" max="140" step="2"> <span id="wuBpmV"></span></label>
+          </div>
+          <div class="wu-stage" id="wuStage">
+            <div class="wu-orb" id="wuOrb"></div>
+            <div class="wu-syl" id="wuSyl"></div>
+            <div class="wu-note" id="wuNote"></div>
+            <div class="wu-hint" id="wuHint"></div>
+            <div class="wu-dots" id="wuDots"></div>
+            <div class="wu-tune" id="wuTune" hidden><span>Tú: <b id="wuYou">—</b></span><div class="bar"><i id="wuNeedle"></i></div></div>
+          </div>
+          <div class="wu-keys" id="wuKeys"></div>
+          <div class="wu-ctl"><button class="btn pri" id="wuStart"><i data-icon="play"></i> Empezar</button>
+            <button class="btn" id="wuMic"><i data-icon="mic"></i> Ver mi afinación</button><span class="sub" id="wuStatus"></span>
+            <span class="wu-cred">Piano: Salamander Grand Piano · Alexander Holm · CC BY 3.0</span></div>
+        </div>
+      </div>
     </section>
 
     <!-- AJUSTES -->
@@ -232,5 +261,6 @@
 <script src="duel.js"></script>
 <script src="player.js"></script>
 <script src="editor.js"></script>
+<script src="warmup.js"></script>
 </body>
 </html>

@@ -50,6 +50,7 @@ function go(view) {
   document.querySelectorAll(".view").forEach(v => v.classList.toggle("on", v.id === "v-" + view));
   document.querySelectorAll(".nav button").forEach(b => b.classList.toggle("on", b.dataset.view === view));
   if (view === "library") loadLibrary();
+  if (view === "warmup") WU.open(); else if (typeof WU !== "undefined") WU.stop();
   if (view === "settings") { loadSettings(); refreshModels(); refreshLicense(); refreshGpu(); }
 }
 document.querySelectorAll("[data-view]").forEach(b => b.onclick = () => go(b.dataset.view));

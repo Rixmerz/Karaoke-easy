@@ -304,6 +304,8 @@ def make_handler(songs: Songs, run_ffmpeg, token=None, jobs=None, lic=None, pitc
                     return self._file(STATIC / "index.html")
                 if len(parts) == 1 and re.fullmatch(r"[\w.-]+\.(css|js|html|png|svg|ico)", parts[0]):
                     return self._file(STATIC / parts[0])
+                if len(parts) == 2 and parts[0] == "piano" and re.fullmatch(r"[A-Za-z]{1,2}\d\.mp3", parts[1]):
+                    return self._file(STATIC / "piano" / parts[1])
                 if parts[0] == "api":
                     if parts[1:] == ["library"]:
                         return self._json(songs.all())

@@ -61,3 +61,17 @@ def test_transposicion_no_bloquea(tmp_path):
             break
         time.sleep(0.1)
     assert r == {"inst": "inst_+2.m4a", "voz": "voz_+2.m4a"}
+
+
+def test_muestras_de_piano_del_calentamiento_presentes():
+    from pathlib import Path
+    import re
+    ui = Path(__file__).resolve().parent.parent / "ui"
+    js = (ui / "warmup.js").read_text(encoding="utf-8")
+    assert "piano/" in js
+    files = sorted(p.name for p in (ui / "piano").glob("*.mp3"))
+    for o in range(1, 7):
+        for n in ("C", "Ds", "Fs", "A"):
+            assert f"{n}{o}.mp3" in files
+    assert "C7.mp3" in files
+    assert all(re.fullmatch(r"[A-Za-z]{1,2}\d\.mp3", f) for f in files)  # lo que acepta el servidor
