@@ -445,7 +445,7 @@ function drawNotes(t,sung){
   const mid=view.mid,range=view.range,y=m=>H/2-(m-mid)/range*H;
   g.fillStyle="#ffffff10";g.fillRect(0,0,W,H);
   g.fillStyle=getComputedStyle($("player")).getPropertyValue("--sung")||"#3df";g.globalAlpha=.55;
-  for(let k=-span*0.35;k<span*0.65;k+=REF.hop){const r=refAt(t+k);if(r!=null)g.fillRect(x(t+k),y(r)-4,W/span*REF.hop+1,8)}
+  if(REF)for(let k=-span*0.35;k<span*0.65;k+=REF.hop){const r=refAt(t+k);if(r!=null)g.fillRect(x(t+k),y(r)-4,W/span*REF.hop+1,8)}
   g.globalAlpha=1;g.strokeStyle="#fff";g.lineWidth=2;g.beginPath();
   // la voz cantada se dibuja en la octava más cercana a la referencia
   let prevT=-9;for(const [tt,m] of trail){const r=refAt(tt)??mid;let mm=m;while(mm-r>6)mm-=12;while(r-mm>6)mm+=12;
