@@ -163,7 +163,7 @@ El modo fiesta y la segunda pantalla quedan **incluidos en la versión de Steam*
 - Tono sin bloqueo: PitchService en el motor; ±1 y ±2 se preparan en segundo plano cuando no se procesa nada (ajuste "pretranspose").
 - "Solo voz" (tecla I), reprocesar (letra y sincronía / todo), cola persistente en cola.json que se retoma al abrir la app.
 
-## Modo calentamiento (próxima versión)
+## 2.5.0 · Modo calentamiento
 - Nueva vista "Calentamiento": respiración guiada (4-4-8), vibración de labios, apertura/bostezo, escala de 5 en «A», arpegio «Mi-a» y staccato «Ja». Sube por semitonos y vuelve, con voz grave/media/aguda y tempo ajustable.
 - Piano real: Salamander Grand Piano V3 (CC BY 3.0, crédito visible en la vista y en `ui/piano/LEEME.txt`). Una muestra cada 3 semitonos (~4,9 MB); las vecinas se re-afinan (máx. ±1,5 semitonos, inaudible). Reverb de sala por convolución.
 - Todo el ejercicio se programa de una vez en el reloj de audio: el tempo no depende de la interfaz.
