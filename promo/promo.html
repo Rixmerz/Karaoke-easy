@@ -1,0 +1,78 @@
+<!doctype html><html><head><meta charset="utf-8"><style>
+*{margin:0;box-sizing:border-box}
+body{width:1280px;height:720px;overflow:hidden;background:#0b0b12;color:#f4f4f8;font-family:"Segoe UI",system-ui,sans-serif}
+.bg{position:absolute;inset:0;background:radial-gradient(circle at 20% 30%,#ff4d6d33,transparent 50%),radial-gradient(circle at 80% 70%,#7b5cff33,transparent 50%);animation:drift 12s ease-in-out infinite alternate}
+@keyframes drift{to{transform:scale(1.15) rotate(3deg)}}
+.s{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;opacity:0;transform:scale(.94);transition:opacity .6s,transform .8s}
+.s.on{opacity:1;transform:none}
+h1{font-size:84px;font-weight:800;letter-spacing:-2px}
+h2{font-size:54px;font-weight:800;margin-bottom:14px}
+p{font-size:26px;color:#9a9ab0;max-width:900px;text-align:center}
+.acc{color:#ff4d6d}.ok{color:#2ecc8f}
+.logo{width:160px;height:160px;border-radius:36px;margin-bottom:24px;box-shadow:0 0 80px #ff4d6d88;animation:pulse 1.2s ease-in-out infinite alternate}
+@keyframes pulse{to{transform:scale(1.07)}}
+.card{background:#12121c;border:1px solid #ffffff18;border-radius:20px;padding:28px 36px;margin-top:30px}
+.pipe{display:flex;gap:18px;margin-top:34px}
+.step{background:#12121c;border:1px solid #ffffff18;border-radius:16px;padding:18px 22px;font-size:22px;opacity:.25;transition:.4s}
+.step.lit{opacity:1;border-color:#ff4d6d;box-shadow:0 0 24px #ff4d6d55}
+.lyr{font-size:46px;font-weight:700;margin:8px}
+.lyr span{background:linear-gradient(90deg,#ff4d6d 50%,#f4f4f8 50%);background-size:200% 100%;background-position:100%;-webkit-background-clip:text;color:transparent}
+.on .lyr span{animation:fill 3.6s linear forwards}
+@keyframes fill{to{background-position:0}}
+.lyr.nx{font-size:32px;opacity:.4}
+svg{margin-top:20px}
+.on .me{stroke-dasharray:1400;stroke-dashoffset:1400;animation:draw 4s linear forwards}
+@keyframes draw{to{stroke-dashoffset:0}}
+.score{font-size:120px;font-weight:900}
+.keys{display:flex;gap:16px;margin-top:30px;font-size:40px}
+.k{background:#12121c;border:1px solid #ffffff22;border-radius:14px;padding:12px 24px}
+.k.hl{border-color:#2ecc8f;color:#2ecc8f}
+.tl{position:relative;width:900px;height:150px;margin-top:30px;background:#12121c;border-radius:14px;overflow:hidden}
+.tl i{position:absolute;top:0;bottom:0;width:1px;background:#ffffff15}
+.blk{position:absolute;top:30px;height:40px;border-radius:8px;background:#ff4d6d;padding:8px 12px;font-size:18px;font-weight:600}
+.blk.w{top:86px;height:34px;background:#7b5cff;font-size:16px}
+.on .drag{animation:drag 2.5s ease-in-out .8s forwards}
+@keyframes drag{to{transform:translateX(70px)}}
+.grid{display:grid;grid-template-columns:repeat(3,260px);gap:18px;margin-top:30px}
+.grid div{background:#12121c;border:1px solid #ffffff18;border-radius:16px;padding:20px;font-size:21px;text-align:center;opacity:0;transform:translateY(20px)}
+.on .grid div{animation:up .5s forwards}
+@keyframes up{to{opacity:1;transform:none}}
+</style></head><body><div class="bg"></div>
+
+<div class="s" id="s0"><img class="logo" src="icon.png"><h1>Karaoke <span class="acc">Easy</span></h1><p>Cualquier canción. Tu karaoke en minutos.</p></div>
+
+<div class="s" id="s1"><h2>Pega un enlace o suelta un archivo</h2><p>La IA hace todo el trabajo</p>
+<div class="pipe"><div class="step">⬇ Descarga</div><div class="step">🎚 Separa la voz</div><div class="step">🗣 Escucha la letra</div><div class="step">📝 Busca en LRCLIB</div><div class="step">⏱ Sincroniza</div></div></div>
+
+<div class="s" id="s2"><h2>Letras <span class="acc">sincronizadas</span> palabra por palabra</h2>
+<div class="card"><div class="lyr"><span>Canta conmigo esta noche</span></div><div class="lyr nx">bajo las luces de la ciudad</div></div></div>
+
+<div class="s" id="s3"><h2>Puntaje en <span class="ok">tiempo real</span></h2><p>Detector de tono preciso: compara tu voz con la original</p>
+<svg width="900" height="200"><path d="M0 140 H120 V90 H260 V60 H420 V110 H560 V70 H720 V40 H900" fill="none" stroke="#ffffff40" stroke-width="16" stroke-linecap="round"/>
+<path class="me" d="M0 145 C60 140 100 95 130 92 S240 66 270 62 S400 112 430 108 S540 75 570 72 S700 44 730 42 L900 40" fill="none" stroke="#2ecc8f" stroke-width="5"/></svg></div>
+
+<div class="s" id="s4"><div class="score ok" id="sc">0</div><p>¡Compite con tus amigos y supera tu récord!</p></div>
+
+<div class="s" id="s5"><h2>Cambia el tono <span class="acc">al instante</span></h2><p>Sin cortar la música. ±2 semitonos listos de antemano.</p>
+<div class="keys"><div class="k">−2</div><div class="k">−1</div><div class="k hl" id="kz">0</div><div class="k">+1</div><div class="k">+2</div></div></div>
+
+<div class="s" id="s6"><h2>Editor de sincronía visual</h2><p>Arrastra frases y palabras. Se ajustan solas al beat.</p>
+<div class="tl" id="tl"><div class="blk" style="left:60px;width:260px">Canta conmigo</div><div class="blk drag" style="left:380px;width:300px">esta noche</div>
+<div class="blk w" style="left:60px;width:110px">Canta</div><div class="blk w" style="left:180px;width:140px">conmigo</div><div class="blk w drag" style="left:380px;width:120px">esta</div><div class="blk w drag" style="left:510px;width:170px">noche</div></div></div>
+
+<div class="s" id="s7"><h2>Y mucho más</h2><div class="grid">
+<div style="animation-delay:.1s">🎤 Solo voz</div><div style="animation-delay:.3s">📱 Micrófono del teléfono</div><div style="animation-delay:.5s">⚔️ Modo duelo</div>
+<div style="animation-delay:.7s">🔁 Reprocesar canciones</div><div style="animation-delay:.9s">💾 Cola que se retoma</div><div style="animation-delay:1.1s">⚡ Aceleración NVIDIA</div></div></div>
+
+<div class="s" id="s8"><img class="logo" src="icon.png"><h1>Karaoke <span class="acc">Easy</span></h1><p>Descárgalo para Windows</p></div>
+
+<script>
+const D=[4,5.5,4.5,5,3.5,5,5,5,4.5];let t=0;
+document.querySelectorAll('.tl').forEach(tl=>{for(let x=0;x<900;x+=70){const i=document.createElement('i');i.style.left=x+'px';tl.appendChild(i)}});
+D.forEach((d,i)=>{setTimeout(()=>{document.querySelectorAll('.s').forEach(s=>s.classList.remove('on'));document.getElementById('s'+i).classList.add('on');
+if(i==1)document.querySelectorAll('.step').forEach((e,j)=>setTimeout(()=>e.classList.add('lit'),400+j*900));
+if(i==4){let n=0;const iv=setInterval(()=>{n+=3;if(n>=94){n=94;clearInterval(iv)}sc.textContent=n},30)}
+if(i==5){const ks=[...document.querySelectorAll('.k')];[3,4,1,2].forEach((ix,j)=>setTimeout(()=>{ks.forEach(k=>k.classList.remove('hl'));ks[ix].classList.add('hl')},800+j*900))}
+},t*1000);t+=d});
+window.TOTAL=t;
+</script></body></html>
