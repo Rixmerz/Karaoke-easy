@@ -185,16 +185,14 @@ jobs:
           name: KaraokeEasy-Setup
           path: Output/KaraokeEasy-Setup-[0-9]*.exe
           compression-level: 0
-      # Se publica como PRE-release (experimental): las apps instaladas NO la ven todavía.
-      # Para entregarla a los usuarios se corre el workflow "Despachar actualización".
-      - name: Publicar Release experimental
+      # Se publica como "latest": las apps instaladas la detectan (1 vez al día) y ofrecen instalarla.
+      - name: Publicar Release y despachar actualización
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v${{ env.APP_VERSION }}
           target_commitish: ${{ github.sha }}
           name: Karaoke Easy ${{ env.APP_VERSION }}
-          prerelease: true
-          make_latest: false
+          make_latest: true
           body: |
             Instalador para Windows 10/11 (64 bits) con todos los modelos incluidos: no necesita Python ni internet para procesar (solo para buscar la letra en LRCLIB).
 
@@ -374,8 +372,6 @@ jobs:
       - uses: softprops/action-gh-release@v2
         with:
           tag_name: v${{ needs.gpu.outputs.version }}
-          prerelease: true
-          make_latest: false
           files: gpu-pack/*
 
   # Subida a Steam (SteamPipe) en la rama "beta", solo si hay credenciales. Corre en Linux

@@ -1,5 +1,5 @@
-# Despacha una actualización: convierte la pre-release experimental vX.Y.Z en la versión
-# "latest". Solo entonces las apps instaladas la detectan y ofrecen instalarla.
+# Despacho MANUAL (opcional): cada build ya se despacha solo. Sirve para volver a marcar como
+# "latest" una versión anterior (p. ej. volver atrás si una versión salió mala).
 # Uso: Actions → "Despachar actualización" → Run workflow → versión (ej. 2.3.2).
 name: Despachar actualización
 on:

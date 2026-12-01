@@ -154,3 +154,6 @@ El modo fiesta y la segunda pantalla quedan **incluidos en la versión de Steam*
 - Detector de notas McLeod (autocorrelación normalizada, primer pico fuerte, interpolación): menos errores de octava y nota más precisa.
 - Solo se puntúa donde hay letra; la referencia se limpia (notas de menos de 0,2 s fuera, microcortes rellenos).
 - Puntaje por tiempo real (no por cuadros) y con crédito gradual (completo hasta 0,6 semitonos, nada desde 1,6). Saltos, bucle A-B y modo edición no suman.
+
+## 2026-12-01 · Despacho automático
+- Cambio: cada build correcto se publica como "latest" y se despacha solo a las apps instaladas (comprobación 1 vez al día, con "Omitir esta versión"). El workflow "Despachar actualización" queda para volver a una versión anterior a mano.
