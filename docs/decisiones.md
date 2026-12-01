@@ -157,3 +157,8 @@ El modo fiesta y la segunda pantalla quedan **incluidos en la versión de Steam*
 
 ## 2026-12-01 · Despacho automático
 - Cambio: cada build correcto se publica como "latest" y se despacha solo a las apps instaladas (comprobación 1 vez al día, con "Omitir esta versión"). El workflow "Despachar actualización" queda para volver a una versión anterior a mano.
+
+## 2026-12-01 · 2.4.0
+- Editor de sincronía horizontal (ui/editor.js): forma de onda de la voz, beats, carriles de frases y palabras arrastrables con imán, bucle por frase.
+- Tono sin bloqueo: PitchService en el motor; ±1 y ±2 se preparan en segundo plano cuando no se procesa nada (ajuste "pretranspose").
+- "Solo voz" (tecla I), reprocesar (letra y sincronía / todo), cola persistente en cola.json que se retoma al abrir la app.
