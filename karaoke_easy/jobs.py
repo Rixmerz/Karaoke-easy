@@ -139,16 +139,63 @@ class Job:
 
 
 class JobManager:
-    def __init__(self):
+    """state_file: si se da, la cola y el historial se guardan en disco. Al abrir la app, lo que
+    quedó en cola o a medias se retoma solo (los pasos ya hechos —pistas separadas, transcripción—
+    están en la carpeta _trabajo de la canción y se reutilizan)."""
+    KEEP = ("id", "spec", "title", "artist", "state", "error", "result", "created", "started", "finished", "step")
+
+    def __init__(self, state_file=None):
         self.jobs: list[Job] = []
         self.lock = threading.Lock()
         self.wake = threading.Event()
+        self.state_file = Path(state_file) if state_file else None
+        self._load()
         threading.Thread(target=self._loop, daemon=True).start()
+
+    def _load(self):
+        import json
+        if not self.state_file or not self.state_file.exists():
+            return
+        try:
+            data = json.loads(self.state_file.read_text(encoding="utf-8"))
+        except Exception:
+            return
+        for d in data.get("jobs", []):
+            try:
+                j = Job(d["spec"])
+            except Exception:
+                continue
+            for k in self.KEEP:
+                if k in d:
+                    setattr(j, k, d[k])
+            if j.state in ("queued", "running"):
+                if j.state == "running" or j.step:
+                    j.log.append(f"Retomando (se había interrumpido en: {j.step or 'inicio'}). "
+                                 "Los pasos ya terminados se reutilizan.")
+                j.state, j.step = "queued", None
+            self.jobs.append(j)
+
+    def save(self):
+        import json
+        if not self.state_file:
+            return
+        try:
+            with self.lock:
+                active = [j for j in self.jobs if j.state in ("queued", "running")]
+                hist = [j for j in self.jobs if j.state not in ("queued", "running")][-100:]
+                data = {"jobs": [{k: getattr(j, k) for k in self.KEEP} for j in hist + active]}
+            self.state_file.parent.mkdir(parents=True, exist_ok=True)
+            tmp = self.state_file.with_suffix(".tmp")
+            tmp.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+            tmp.replace(self.state_file)
+        except Exception as e:
+            _diag(f"no se pudo guardar la cola: {e}")
 
     def add(self, spec) -> Job:
         j = Job(spec)
         with self.lock:
             self.jobs.append(j)
+        self.save()
         self.wake.set()
         return j
 
@@ -164,11 +211,13 @@ class JobManager:
         elif j.state == "running" and j.proc is not None:
             j.state = "cancelled"
             _kill_tree(j.proc.pid)
+        self.save()
         return True
 
     def clear_finished(self):
         with self.lock:
             self.jobs = [j for j in self.jobs if j.state in ("queued", "running")]
+        self.save()
 
     def list(self):
         return [j.public() for j in self.jobs]
@@ -185,6 +234,9 @@ class JobManager:
             except Exception as e:  # nunca detener la cola
                 nxt.state, nxt.error = "error", f"No se pudo iniciar el proceso: {e}"
                 _diag(f"[{nxt.id}] no se pudo iniciar: {traceback.format_exc()}")
+            if nxt.state in ("queued", "running"):  # el proceso terminó sin dar resultado
+                nxt.state, nxt.error = "error", nxt.error or "El proceso terminó sin resultado."
+            self.save()
 
     @staticmethod
     def dl_update(j, val):
@@ -203,6 +255,7 @@ class JobManager:
             if val != j.step:
                 _diag(f"[{j.id}] paso: {val}")
                 j.step, j.step_started, j.sub = val, time.time(), 0.0
+                self.save()
         elif kind == "dl":
             self.dl_update(j, val)
         elif kind == "sub":

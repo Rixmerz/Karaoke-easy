@@ -150,7 +150,7 @@ $("libSearch").oninput = renderLibrary; $("libSort").onchange = renderLibrary;
 function songMenu(e, s) {
   closeMenu();
   const m = document.createElement("div"); m.className = "menu"; m.id = "menu";
-  m.innerHTML = `<button data-a="play">${icon("play", 15)} Cantar</button><button data-a="fav">${icon("heart", 15)} ${isFav(s.id) ? "Quitar de favoritas" : "Añadir a favoritas"}</button><button data-a="list">${icon("list-plus", 15)} Añadir a lista…</button><button data-a="edit">${icon("pencil", 15)} Editar título y artista</button><button data-a="export">${icon("download", 15)} Exportar (.karaoke)</button><button data-a="folder">${icon("folder-open", 15)} Abrir carpeta</button><button data-a="remove">${icon("trash-2", 15)} Quitar de la biblioteca</button>`;
+  m.innerHTML = `<button data-a="play">${icon("play", 15)} Cantar</button><button data-a="fav">${icon("heart", 15)} ${isFav(s.id) ? "Quitar de favoritas" : "Añadir a favoritas"}</button><button data-a="list">${icon("list-plus", 15)} Añadir a lista…</button><button data-a="edit">${icon("pencil", 15)} Editar título y artista</button><button data-a="redo">${icon("refresh-cw", 15)} Reprocesar…</button><button data-a="export">${icon("download", 15)} Exportar (.karaoke)</button><button data-a="folder">${icon("folder-open", 15)} Abrir carpeta</button><button data-a="remove">${icon("trash-2", 15)} Quitar de la biblioteca</button>`;
   m.style.left = Math.min(e.clientX, innerWidth - 210) + "px"; m.style.top = e.clientY + "px";
   m.onclick = async ev => {
     const a = ev.target.closest("button")?.dataset.a; closeMenu();
@@ -159,6 +159,7 @@ function songMenu(e, s) {
     if (a === "list") addToList(s);
     if (a === "edit") editSong(s);
     if (a === "export") exportSongs([s]);
+    if (a === "redo") reprocessSongs([s]);
     if (a === "folder") openPath(s.folder.replace(/[\\/]reproductor$/, ""));
     if (a === "remove") { await api("delete?id=" + s.id, {}); toast("Quitada de la biblioteca (los archivos se conservan)"); loadLibrary(); }
   };
@@ -199,6 +200,21 @@ async function openPath(p) {
 }
 
 // ---------------- exportar / importar ----------------
+// Volver a procesar con la versión actual (mejoras de letra, sincronía, separación…)
+function reprocessSongs(list) {
+  const n = list.length, what = n === 1 ? `"${esc(list[0].title || "")}"` : `${n} canciones`;
+  const run = async full => {
+    const r = await api("reprocess", { ids: list.map(s => s.id), full });
+    if (r.errors?.length) toast(r.errors[0], "err", 5000);
+    if (r.jobs?.length) { toast(`${r.jobs.length} en la cola de proceso`, "ok"); go_jobs(); }
+  };
+  modal(`Reprocesar ${what}`, `<p>Se vuelve a procesar con las mejoras de esta versión. <b>Se pierden los ajustes manuales de la letra.</b></p>
+    <p class="sub"><b>Letra y sincronía</b>: rápido, conserva las pistas ya separadas.<br><b>Todo</b>: también vuelve a separar la voz (más lento).</p>`, [
+    { label: "Cancelar" },
+    { label: "Todo", onclick: () => run(true) },
+    { label: `${icon("refresh-cw", 15)} Letra y sincronía`, primary: true, onclick: () => run(false) }]);
+}
+function go_jobs() { go("jobs"); pollJobs(); }
 async function exportSongs(list) {
   if (!list.length) return toast("No hay canciones para exportar", "err");
   let dest = null;

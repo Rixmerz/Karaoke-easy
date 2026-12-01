@@ -129,6 +129,28 @@ def write_package(builder, words, inst: Path, voc: Path, run_ffmpeg):
     return folder
 
 
+def prepare_reprocess(folder: Path, full=False):
+    """Deja una canción lista para procesarse otra vez con la versión actual del programa.
+    Normal: rehace letra y sincronía (conserva las pistas separadas, que es lo más lento).
+    Completo: también vuelve a separar la voz. Devuelve el spec del trabajo o lanza un error."""
+    folder = Path(folder)
+    meta = json.loads((folder / SONG).read_text(encoding="utf-8"))
+    src = Path(meta.get("source") or "")
+    if not src.is_file():
+        raise FileNotFoundError(f"No se encuentra el archivo original ({src}). Agrega la canción de nuevo.")
+    work = folder.parent / "_trabajo"
+    drop = ["whisper.json", "letra.json", "letra_final.json", "letra_manual.json", "letra_original.txt"]
+    if full:
+        drop += ["instrumental.wav", "voz.wav"]
+        for f in folder.glob("*_[+-]*.m4a"):  # tonos preparados con las pistas viejas
+            f.unlink(missing_ok=True)
+        (folder / "pitch.json").unlink(missing_ok=True)
+    for name in drop:
+        (work / name).unlink(missing_ok=True)
+    return {"input": str(src), "output_dir": str(folder.parent.parent),
+            "title": meta.get("title") or "", "artist": meta.get("artist") or ""}
+
+
 def save_lines(folder: Path, lines):
     """Guarda la sincronía editada en el reproductor (y la deja para regenerar el vídeo)."""
     folder = Path(folder)

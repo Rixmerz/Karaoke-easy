@@ -15,7 +15,10 @@ function setupAudio(){
   ctx.createMediaElementSource(voz).connect(gVoz).connect(gMaster);
   applyVoice();applyVol();
 }
-function applyVoice(){const v=+$("voice").value;$("voiceV").textContent=v+" %";if(gVoz)gVoz.gain.value=v/100;try{localStorage.setItem("ke_voice",v)}catch(e){}if(typeof savePref==="function")savePref("voice",v)}
+// "Solo voz": silencia los instrumentos y deja la voz al 100 % (para aprender la melodía)
+let soloVoz=false;
+function setSoloVoz(on){soloVoz=on;$("soloBtn")?.classList.toggle("on",on);applyVoice()}
+function applyVoice(){const v=+$("voice").value;$("voiceV").textContent=v+" %";if(gVoz)gVoz.gain.value=soloVoz?1:v/100;if(gInst)gInst.gain.value=soloVoz?0:1;try{localStorage.setItem("ke_voice",v)}catch(e){}if(typeof savePref==="function")savePref("voice",v)}
 function applyVol(){if(gMaster)gMaster.gain.value=(+$("vol").value)/100}
 
 // ---------- Canción ----------
@@ -23,7 +26,7 @@ async function openSong(id){
   loading(true,"Cargando canción…");
   try{song=await api("song?id="+encodeURIComponent(id))}catch(e){loading(false);toast("No se pudo abrir la canción","err");return}
   $("player").classList.add("on");
-  lines=song.lines;undo=[];dirty=false;pitch=0;speed=1;A=B=null;
+  lines=song.lines;undo=[];dirty=false;pitch=0;wantPitch=0;clearTimeout(pitchPoll);speed=1;A=B=null;soloVoz=false;$("soloBtn")?.classList.remove("on");
   let h=0;for(const ch of (song.title||"x"))h=(h*31+ch.charCodeAt(0))%360;document.documentElement.style.setProperty("--hue",h);
   $("t1").textContent=song.title||"";$("t2").textContent=(song.artist||"")+(song.key_name?"  ·  Tono "+song.key_name:"");
   document.title=(song.title||"Karaoke")+" — Karaoke Easy";
@@ -38,7 +41,7 @@ async function openSong(id){
   const pr=prefs(id);
   if(pr.voice!=null){$("voice").value=pr.voice;applyVoice()}
   if(pr.speed&&pr.speed!==1){speed=pr.speed;updSpeed()}
-  if(pr.pitch){await setPitch(pr.pitch)}
+  if(pr.pitch){setPitch(pr.pitch,true)}
   if(PARTY)play();
 }
 // ---------- preferencias por canción (tono, velocidad, voz) ----------
@@ -70,14 +73,23 @@ inst.onended=()=>{pause();onSongEnd()};
 // voz
 $("voice").oninput=applyVoice;$("vol").oninput=applyVol;
 // tono
-function updPitch(){$("pitchV").textContent=(pitch>0?"+":"")+pitch+(song?.key?"  "+keyName(song.key[0]+pitch,song.key[1]):"")}
-async function setPitch(p){p=Math.max(-6,Math.min(6,p));if(p===pitch)return;
-  const was=isPlaying(),t=inst.currentTime;pause();loading(true,`Cambiando el tono a ${keyName(song.key[0]+p,song.key[1])}… (la primera vez tarda unos segundos)`);
-  try{const r=await api(`pitch?id=${song.id}&st=${p}`);
-    inst.src=media(song.id,r.inst);voz.src=media(song.id,r.voz);pitch=p;updPitch();updSpeed();
-    inst.load();voz.load();await waitMeta();seekTo(t);savePref("pitch",p);if(was)play()}
-  catch(e){toast("No se pudo cambiar el tono: "+e.message,3500)}finally{loading(false)}}
-$("pUp").onclick=()=>setPitch(pitch+1);$("pDown").onclick=()=>setPitch(pitch-1);
+let wantPitch=0,pitchPoll=null;
+function updPitch(){const p=wantPitch,kn=song?.key?"  "+keyName(song.key[0]+p,song.key[1]):"";
+  $("pitchV").textContent=(p>0?"+":"")+p+kn+(p!==pitch?" ⏳":"");$("pitchV").title=p!==pitch?"Preparando este tono… sigue sonando el anterior":""}
+// No bloquea: la canción sigue sonando en el tono actual y cambia sola cuando el nuevo está listo.
+// ±1 y ±2 suelen estar preparados de antemano (instantáneo).
+async function setPitch(p,quiet){p=Math.max(-6,Math.min(6,p));if(p===wantPitch)return;wantPitch=p;updPitch();clearTimeout(pitchPoll);
+  const sid=song.id,t0=Date.now();
+  const tryIt=async()=>{if(!song||song.id!==sid||wantPitch!==p)return;
+    let r;try{r=await api(`pitch?id=${sid}&st=${p}`)}catch(e){wantPitch=pitch;updPitch();return toast("No se pudo cambiar el tono: "+e.message,"err",3500)}
+    if(r.pending){if(!quiet&&Date.now()-t0>1500&&Date.now()-t0<2600)toast("Preparando el tono… puedes seguir cantando",2000);pitchPoll=setTimeout(tryIt,700);return}
+    if(!song||song.id!==sid||wantPitch!==p)return;
+    const was=isPlaying(),t=inst.currentTime;
+    inst.src=media(sid,r.inst);voz.src=media(sid,r.voz);inst.load();voz.load();await waitMeta();
+    pitch=p;updPitch();updSpeed();seekTo(t+(was?0.05:0));savePref("pitch",p);if(was)play()};
+  tryIt()}
+$("soloBtn").onclick=()=>setSoloVoz(!soloVoz);
+$("pUp").onclick=()=>setPitch(wantPitch+1);$("pDown").onclick=()=>setPitch(wantPitch-1);
 // velocidad
 function updSpeed(){for(const a of [inst,voz,video])a.playbackRate=speed;$("speedV").textContent=Math.round(speed*100)+" %"}
 function setSpeed(s){speed=Math.round(Math.max(.5,Math.min(1.25,s))*20)/20;updSpeed();savePref("speed",speed);toast("Velocidad "+Math.round(speed*100)+" %")}
@@ -123,12 +135,13 @@ document.addEventListener("keydown",e=>{
   if(!$("player").classList.contains("on")||e.target.tagName==="INPUT"&&e.target.type!=="range")return;
   const k=e.key;
   if(k===" "){e.preventDefault();toggle()}
+  else if(k==="i"||k==="I"){setSoloVoz(!soloVoz);toast(soloVoz?"Solo voz":"Pista completa")}
   else if(k==="v"||k==="V"){$("voice").value=+$("voice").value>0?0:100;applyVoice();toast("Voz "+$("voice").value+" %")}
   else if(k==="ArrowUp"){e.preventDefault();$("voice").value=Math.min(100,+$("voice").value+10);applyVoice()}
   else if(k==="ArrowDown"){e.preventDefault();$("voice").value=Math.max(0,+$("voice").value-10);applyVoice()}
   else if(k==="ArrowRight"){e.preventDefault();seekTo(inst.currentTime+5)}
   else if(k==="ArrowLeft"){e.preventDefault();seekTo(inst.currentTime-5)}
-  else if(k==="+"||k==="="){setPitch(pitch+1)}else if(k==="-"||k==="_"){setPitch(pitch-1)}
+  else if(k==="+"||k==="="){setPitch(wantPitch+1)}else if(k==="-"||k==="_"){setPitch(wantPitch-1)}
   else if(k==="]"){setSpeed(speed+.05)}else if(k==="["){setSpeed(speed-.05)}
   else if(k==="a"||k==="A"){$("aBtn").click()}else if(k==="b"||k==="B"){$("bBtn").click()}
   else if(k==="Escape"){if(A!=null)$("abClear").click();else closePlayer()}
@@ -390,7 +403,7 @@ function cleanRef(r){const m=r.midi.slice(),n=m.length,fill=2,minRun=Math.round(
 async function loadRef(){REF=null;try{REF=cleanRef(await api("pitchref?id="+song.id))}catch(e){}}
 // Solo se puntúa donde hay letra (con margen): fuera de ella la "referencia" suele ser ruido de la separación.
 function inLyric(t){const i=curLine(t+0.3);if(i<0)return false;const l=lines[i];return t<=l[l.length-1].e+0.4}
-function resetScore(){score={hit:0,tot:0,last:null};trail=[];view.init=false;$("scoreV").textContent="0"}
+function resetScore(){score={hit:0,tot:0,last:null};trail=[];if(mic)mic.hist=[];view.init=false;$("scoreV").textContent="0"}
 async function setScoring(on){
   scoring=on;$("player").classList.toggle("scoring",scoring);$("scoreBtn").classList.toggle("on",scoring);
   if(scoring){if(!REF){loading(true,"Preparando la línea de notas…");await loadRef();loading(false)}resetScore();
@@ -404,6 +417,7 @@ function scoreFrame(t){
   const sung=detectPitch();
   // tiempo real transcurrido (independiente de los FPS); un salto (seek, bucle A-B) no suma
   const dt=score.last==null?0:t-score.last;score.last=t;const w=dt>0&&dt<0.25?dt:0;
+  if(dt<-0.05||dt>0.5){trail=[];mic&&(mic.hist=[])}  // salto (seek, bucle A-B, repetir): la línea propia empieza limpia
   if(sung!=null)trail.push([t,sung]);while(trail.length&&(trail[0][0]<t-4||trail[0][0]>t+0.5))trail.shift();
   // el micrófono llega con retraso (~50-250 ms; el teléfono suma ~100 ms) y uno puede adelantarse un poco:
   // se compara con la referencia más parecida en esa ventana

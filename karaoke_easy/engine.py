@@ -23,7 +23,7 @@ def main(argv):
         token = None
     from .jobs import _diag
     _diag(f"motor iniciado (versión {paths.app_version()}, componentes en {paths.MODELS_DIR}, listos={paths.models_ready()})")
-    jobs = JobManager()
+    jobs = JobManager(paths.user_cache() / "cola.json")
     from . import gpu
     gpu.SELECTOR.refresh()  # detectar NVIDIA + autoprueba del Motor GPU, en segundo plano
     gpu.auto_install_in_background()  # si el instalador lo pidió: bajar el Motor GPU sin preguntar

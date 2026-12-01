@@ -91,7 +91,91 @@ def render_pitch(folder: Path, st: int, run_ffmpeg):
         return dict(ex.map(one, ("inst", "voz")))
 
 
-def make_handler(songs: Songs, run_ffmpeg, token=None, jobs=None, lic=None):
+PRE_STEPS = (-1, 1, -2, 2)  # tonos que se dejan listos de antemano (los más usados)
+
+
+def _pitch_ready(folder: Path, st: int) -> bool:
+    return st == 0 or all((folder / f"{s}_{st:+d}.m4a").exists() for s in ("inst", "voz"))
+
+
+class PitchService:
+    """Transposición sin bloquear: lo que pide el usuario va primero (las dos pistas en paralelo);
+    cuando no hay nada que hacer y no se está procesando ninguna canción, deja listos ±1 y ±2
+    de cada canción de la biblioteca, para que cambiar el tono sea instantáneo."""
+
+    def __init__(self, songs, run_ffmpeg, jobs=None):
+        self.songs, self.run_ffmpeg, self.jobs = songs, run_ffmpeg, jobs
+        self.cv = threading.Condition()
+        self.urgent = []  # [(folder, st)]
+        self.failed = {}  # (folder, st) -> error
+        self.busy = None
+        threading.Thread(target=self._loop, daemon=True).start()
+
+    def request(self, folder: Path, st: int):
+        """Devuelve los archivos si ya están; si no, lo encola con prioridad y devuelve None."""
+        if _pitch_ready(folder, st):
+            return {"inst": "inst.m4a", "voz": "voz.m4a"} if st == 0 else \
+                {"inst": f"inst_{st:+d}.m4a", "voz": f"voz_{st:+d}.m4a"}
+        err = self.failed.pop((str(folder), st), None)
+        if err:
+            raise RuntimeError(err)
+        with self.cv:
+            if (folder, st) not in self.urgent and self.busy != (folder, st):
+                self.urgent.insert(0, (folder, st))
+            self.cv.notify()
+        return None
+
+    def _processing(self):
+        try:
+            return any(j.state == "running" for j in (self.jobs.jobs if self.jobs else []))
+        except Exception:
+            return False
+
+    def _next_background(self):
+        from . import settings
+        try:
+            if not settings.load().get("pretranspose", True):
+                return None
+        except Exception:
+            pass
+        try:
+            all_songs = self.songs.all()
+        except Exception:
+            return None
+        for st in PRE_STEPS:
+            for sg in all_songs:
+                f = Path(sg["folder"])
+                if (f / "inst.m4a").exists() and not _pitch_ready(f, st) and (str(f), st) not in self.failed:
+                    return f, st
+        return None
+
+    def _loop(self):
+        import time
+        while True:
+            with self.cv:
+                job = self.urgent.pop(0) if self.urgent else None
+                if job is None:
+                    self.cv.wait(timeout=20)
+                    job = self.urgent.pop(0) if self.urgent else None
+            if job is None:
+                if self._processing():
+                    continue
+                job = self._next_background()
+                if job is None:
+                    continue
+            self.busy = job
+            try:
+                with _render_lock:
+                    render_pitch(job[0], job[1], self.run_ffmpeg)
+            except Exception as e:
+                self.failed[(str(job[0]), job[1])] = str(e)[-300:]
+            finally:
+                self.busy = None
+            time.sleep(0.2)
+
+
+def make_handler(songs: Songs, run_ffmpeg, token=None, jobs=None, lic=None, pitch_svc=None):
+    pitch_svc = pitch_svc or PitchService(songs, run_ffmpeg, jobs)
     def L():
         from . import license
         return lic or license.manager()
@@ -241,10 +325,11 @@ def make_handler(songs: Songs, run_ffmpeg, token=None, jobs=None, lic=None):
                         return self._json(json.loads(pj.read_text(encoding="utf-8")))
                     if parts[1:] == ["pitch"]:
                         st = max(-12, min(12, int(q.get("st", ["0"])[0])))
-                        if st == 0:
-                            return self._json({"inst": "inst.m4a", "voz": "voz.m4a"})
-                        with _render_lock:
-                            return self._json(render_pitch(folder, st, run_ffmpeg))
+                        try:
+                            r = pitch_svc.request(folder, st)
+                        except Exception as e:
+                            return self._json({"error": str(e)}, 500)
+                        return self._json(r or {"pending": True})
                 if parts[0] == "media" and len(parts) == 3:
                     folder = songs.folder(parts[1])
                     if folder is None:
@@ -298,6 +383,24 @@ def make_handler(songs: Songs, run_ffmpeg, token=None, jobs=None, lic=None):
                                           "use_source_video", "quality", "export_mp4")})
                     out.append(jobs.add(spec).public())
                 return self._json(out)
+            if parts == ["api", "reprocess"] and jobs is not None:
+                from . import settings
+                b, st, out, errors = self._body(), settings.load(), [], []
+                for sid in b.get("ids", []):
+                    folder = songs.folder(sid)
+                    if folder is None:
+                        errors.append(f"{sid}: no encontrada")
+                        continue
+                    try:
+                        spec = library.prepare_reprocess(Path(folder), bool(b.get("full")))
+                    except Exception as e:
+                        errors.append(str(e))
+                        continue
+                    spec.update({"language": st["language"], "quality": st["quality"],
+                                 "guide_track": st["guide_track"], "use_source_video": st["use_source_video"],
+                                 "export_mp4": st.get("export_mp4", False)})
+                    out.append(jobs.add(spec).public())
+                return self._json({"jobs": out, "errors": errors})
             if len(parts) == 4 and parts[:2] == ["api", "jobs"] and parts[3] == "cancel" and jobs is not None:
                 return self._json({"ok": jobs.cancel(parts[2])})
             if parts == ["api", "jobs", "clear"] and jobs is not None:

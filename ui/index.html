@@ -187,7 +187,7 @@
     <div class="prow">
       <button class="pb" id="play" title="Reproducir / pausa (Espacio)"></button>
       <span id="time">0:00 / 0:00</span>
-      <div class="grp" title="Volumen de la voz original (V)"><label><i data-icon="mic" data-size="15"></i> Voz</label><input id="voice" type="range" min="0" max="100" value="0" style="width:130px"><span class="val" id="voiceV">0 %</span></div>
+      <div class="grp" title="Volumen de la voz original (V)"><label><i data-icon="mic" data-size="15"></i> Voz</label><input id="voice" type="range" min="0" max="100" value="0" style="width:130px"><span class="val" id="voiceV">0 %</span><button class="pb" id="soloBtn" title="Solo voz: escucha únicamente la voz, sin instrumentos (I)">Solo voz</button></div>
       <div class="grp" title="Tono (+ / −)"><label><i data-icon="music-2" data-size="15"></i> Tono</label><button class="pb" id="pDown">−</button><span class="val" id="pitchV">0</span><button class="pb" id="pUp">+</button></div>
       <div class="grp" title="Velocidad ([ / ])"><label><i data-icon="gauge" data-size="15"></i> Velocidad</label><button class="pb" id="sDown">−</button><span class="val" id="speedV">100 %</span><button class="pb" id="sUp">+</button></div>
       <div class="grp" title="Repetir tramo: A inicio, B fin, Esc quita"><label><i data-icon="repeat" data-size="15"></i></label><button class="pb" id="aBtn">A</button><button class="pb" id="bBtn">B</button><button class="pb" id="abClear" title="Quitar tramo"><i data-icon="x" data-size="15"></i></button></div>
@@ -204,7 +204,7 @@
       <button class="pb" id="scoreBtn" title="Línea de notas y puntuación de afinación (necesita el micrófono)"><i data-icon="award" data-size="15"></i> Puntuación</button>
       <button class="pb" id="recBtn" title="Grabar tu interpretación (pista + tu voz)"><i data-icon="circle-dot" data-size="15"></i> Grabar</button>
     </div>
-    <div id="help">Espacio play/pausa · V voz · ↑↓ volumen de voz · ←→ ±5 s · +/− tono · [ ] velocidad · A/B repetir · F pantalla completa · L letra · E ajustar · Esc salir</div>
+    <div id="help">Espacio play/pausa · V voz · I solo voz · ↑↓ volumen de voz · ←→ ±5 s · +/− tono · [ ] velocidad · A/B repetir · F pantalla completa · L letra · E ajustar · Esc salir</div>
   </div>
 </div>
 <div id="loading"><div class="spin"></div><span id="loadingTxt">Cargando…</span></div>
