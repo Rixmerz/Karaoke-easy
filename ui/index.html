@@ -146,13 +146,29 @@
     <button class="pb" id="styleBtn" title="Estilo de la letra"><i data-icon="type"></i></button>
     <button class="pb" id="screen2Btn" title="Letra en una segunda pantalla (TV o proyector)"><i data-icon="monitor"></i></button><button class="pb" id="listBtn" title="Lista de versos (L)"><i data-icon="list-music"></i> Letra</button><button class="pb" id="editBtn" title="Ajustar sincronía (E)"><i data-icon="pencil"></i> Ajustar</button><button class="pb" id="fsBtn" title="Pantalla completa (F)"><i data-icon="maximize"></i></button></div>
   <div id="edit">
-    <div class="ehead"><b><i data-icon="pencil" data-size="15"></i> Ajustar sincronía</b><span id="editInfo" class="einfo">sin cambios</span><button class="pb ic" id="editClose" title="Cerrar (E)"><i data-icon="x" data-size="15"></i></button></div>
-    <div class="ecur"><small>Verso actual</small><div id="eCurTxt">—</div></div>
-    <div class="erow"><span>Este verso</span><button class="pb" id="eLm" title="Antes (,)">−0,05 s</button><button class="pb" id="eLp" title="Después (.)">+0,05 s</button></div>
-    <div class="erow"><span>Toda la letra</span><button class="pb" id="eAm" title="Antes (Shift+,)">−0,05 s</button><button class="pb" id="eAp" title="Después (Shift+.)">+0,05 s</button></div>
-    <button class="pb etap" id="eTap" title="Enter">↵ Aquí empieza el verso siguiente</button>
-    <p class="ehint">Reproduce la canción y pulsa <kbd>Enter</kbd> justo cuando empiece cada verso. O usa los botones <b>−/+</b> en la lista de la derecha.</p>
-    <div class="erow"><button class="pb pri" id="saveBtn"><i data-icon="save" data-size="14"></i> Guardar</button><button class="pb" id="undoBtn"><i data-icon="undo-2" data-size="14"></i> Deshacer</button></div>
+    <div class="ehead">
+      <b><i data-icon="pencil" data-size="15"></i> Ajustar sincronía</b>
+      <span class="ecur" id="eCurTxt">—</span>
+      <span id="editInfo" class="einfo">sin cambios</span>
+      <button class="pb ic" id="editClose" title="Cerrar (E)"><i data-icon="x" data-size="15"></i></button>
+    </div>
+    <div class="etools">
+      <button class="pb" id="ePlay" title="Reproducir / pausa (Espacio)"><i data-icon="play" data-size="14"></i></button>
+      <button class="pb" id="eLoop" title="Repetir la frase seleccionada en bucle"><i data-icon="repeat" data-size="14"></i> Bucle</button>
+      <label class="echk" title="Imán: al soltar, se pega al pulso o al inicio de la voz más cercano (mantén Alt para soltar libre)"><input type="checkbox" id="eSnap" checked> Imán (beats y voz)</label>
+      <span class="esep"></span>
+      <button class="pb etap" id="eTap" title="Enter: el verso siguiente empieza aquí">↵ Empieza aquí</button>
+      <span class="egrp" title="Mover toda la letra"><small>Todo</small><button class="pb" id="eAm" title="Toda la letra antes (Shift+,)">◀</button><button class="pb" id="eAp" title="Toda la letra después (Shift+.)">▶</button></span>
+      <span class="egrp" title="Mover el verso actual"><small>Verso</small><button class="pb" id="eLm" title="Verso actual antes (,)">◀</button><button class="pb" id="eLp" title="Verso actual después (.)">▶</button></span>
+      <span class="esep"></span>
+      <button class="pb" id="eZoomOut" title="Alejar (Ctrl+rueda)">−</button>
+      <button class="pb" id="eZoomIn" title="Acercar (Ctrl+rueda)">+</button>
+      <span id="eHover" class="ehov"></span>
+      <button class="pb" id="undoBtn" title="Deshacer (Ctrl+Z)"><i data-icon="undo-2" data-size="14"></i> Deshacer</button>
+      <button class="pb pri" id="saveBtn"><i data-icon="save" data-size="14"></i> Guardar</button>
+    </div>
+    <div class="ewrap"><canvas id="tl"></canvas><input id="eWord" class="eword" spellcheck="false"></div>
+    <p class="ehint">Arrastra una <b>frase</b> o una <b>palabra</b> para moverla; arrastra sus <b>bordes</b> para alargarla. Clic en una frase = escucharla en bucle. Doble clic en una palabra = corregir el texto. Rueda = desplazar, Ctrl+rueda = zoom.</p>
   </div>
   <div id="side"><div class="shead"><h3>Letra</h3><button class="pb ic" id="sideClose" title="Ocultar (L)"><i data-icon="x" data-size="15"></i></button></div><div id="lineList"></div></div>
   <div id="stylePop" class="pop">
@@ -215,5 +231,6 @@
 <script src="app.js"></script>
 <script src="duel.js"></script>
 <script src="player.js"></script>
+<script src="editor.js"></script>
 </body>
 </html>
