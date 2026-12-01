@@ -1,0 +1,27 @@
+# Despacha una actualización: convierte la pre-release experimental vX.Y.Z en la versión
+# "latest". Solo entonces las apps instaladas la detectan y ofrecen instalarla.
+# Uso: Actions → "Despachar actualización" → Run workflow → versión (ej. 2.3.2).
+name: Despachar actualización
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Versión a entregar a los usuarios (ej. 2.3.2)"
+        required: true
+permissions:
+  contents: write
+jobs:
+  despachar:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Marcar como versión estable (latest)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VER: ${{ inputs.version }}
+        run: |
+          VER="${VER#v}"
+          id=$(gh api "repos/${{ github.repository }}/releases/tags/v$VER" --jq .id)
+          n=$(gh api "repos/${{ github.repository }}/releases/$id" --jq '[.assets[].name | select(test("^KaraokeEasy-Setup-[0-9].*\\.exe$"))] | length')
+          if [ "$n" = "0" ]; then echo "La release v$VER no tiene instalador; no se despacha."; exit 1; fi
+          gh api -X PATCH "repos/${{ github.repository }}/releases/$id" -F prerelease=false -f make_latest=true >/dev/null
+          echo "v$VER despachada: las apps instaladas la verán en su próxima comprobación."

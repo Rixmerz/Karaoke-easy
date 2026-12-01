@@ -445,17 +445,33 @@ let VERSION = "0";
 const vnum = v => v.split(".").map(n => +n || 0);
 const newer = (a, b) => { const x = vnum(a), y = vnum(b); for (let i = 0; i < 3; i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); } return false; };
 let BUNDLED = true;
+// Solo se ofrecen versiones DESPACHADAS (release "latest"; las pre-releases experimentales no cuentan).
+// Comprobación automática: como máximo una vez al día. "Omitir" silencia esa versión hasta la siguiente.
+const lsGet = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
+const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
 async function checkUpdate(manual) {
   if (STEAM) return;  // Steam entrega las actualizaciones
+  if (!manual && Date.now() - (+lsGet("ke_upd_checked") || 0) < 86400000) {
+    const v = lsGet("ke_upd_pending");
+    if (v && newer(v, VERSION) && v !== lsGet("ke_upd_skip")) showUpdateBox(null, v);
+    return;
+  }
   try {
     const r = await (await fetch("https://api.github.com/repos/Rixmerz/Karaoke-easy/releases/latest")).json();
     const v = (r.tag_name || "").replace(/^v/, "");
-    if (v && newer(v, VERSION)) {
-      const box = $("updateBox"); box.style.display = "block"; box.innerHTML = `${icon("download", 15)} <b>Versión ${esc(v)} disponible</b><br>Haz clic para actualizar`;
-      box.onclick = () => updateFlow(r, v);
+    lsSet("ke_upd_checked", String(Date.now())); lsSet("ke_upd_pending", v);
+    if (v && newer(v, VERSION) && (manual || v !== lsGet("ke_upd_skip"))) {
+      showUpdateBox(r, v);
       if (manual) updateFlow(r, v);
     } else if (manual) toast("Ya tienes la última versión", "ok");
   } catch (e) { if (manual) toast("No se pudo comprobar (¿sin internet?)", "err"); }
+}
+function showUpdateBox(rel, v) {
+  const box = $("updateBox"); box.style.display = "block"; box.innerHTML = `${icon("download", 15)} <b>Versión ${esc(v)} disponible</b><br>Haz clic para actualizar`;
+  box.onclick = async () => {
+    if (!rel) { try { rel = await (await fetch("https://api.github.com/repos/Rixmerz/Karaoke-easy/releases/latest")).json(); } catch (e) { return toast("Sin conexión", "err"); } }
+    updateFlow(rel, v);
+  };
 }
 function updateFlow(rel, v) {
   const assets = (rel.assets || []).filter(a => /^KaraokeEasy-Setup-.*\.exe$/i.test(a.name));
@@ -464,6 +480,7 @@ function updateFlow(rel, v) {
   const mb = Math.round(asset.size / 1048576);
   modal(`Actualizar a la versión ${esc(v)}`, `<p>Se descargará la actualización (${mb} MB) y se instalará automáticamente. La app se reiniciará al terminar.</p>
     <div class="pbar updbar" id="uBar"><i></i></div><p class="sub" id="uTxt">Tu biblioteca y tus ajustes se conservan.</p>`, [
+    { label: "Omitir esta versión", onclick: () => { lsSet("ke_upd_skip", v); $("updateBox").style.display = "none"; } },
     { label: "Más tarde" },
     { label: `${icon("download", 15)} Actualizar ahora`, primary: true, onclick: async () => {
         const btn = $("mBtns").lastElementChild; btn.disabled = true;

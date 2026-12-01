@@ -43,3 +43,22 @@ def test_accents_recovered_from_whisper():
     lines = parse_lyrics("Me veras volar")
     out = align(lines, [Word("me", 1, 1.2), Word("verás", 1.3, 1.6), Word("volar", 1.7, 2)])
     assert [w.text for w in out] == ["Me", "verás", "volar"]
+
+
+def test_queries_limpian_titulos_de_youtube():
+    from karaoke_easy import lyrics
+    qs = lyrics.queries("Soda Stereo VEVO", "Soda Stereo - En la Ciudad de la Furia (Official Video) HD")
+    assert {"track_name": "En la Ciudad de la Furia", "artist_name": "Soda Stereo"} in qs
+    assert any(q == {"track_name": "En la Ciudad de la Furia"} for q in qs)
+
+
+def test_best_match_elige_por_lo_que_se_oye():
+    from karaoke_easy import lyrics
+    from karaoke_easy.subtitles import Word
+    res = [{"id": 1, "plainLyrics": "baby baby oh yeah", "duration": 200},
+           {"id": 2, "plainLyrics": "me verás volar por la ciudad de la furia", "duration": 200}]
+    asr = [Word(w, 0, 0) for w in "me veras volar por la ciudad de la furia".split()]
+    r, s = lyrics.best_match(res, asr, 200)
+    assert r["id"] == 2 and s > 0.8
+    wrong = [Word(w, 0, 0) for w in "nothing compares to you tonight".split()]
+    assert lyrics.best_match(res, wrong, 200)[0] is None

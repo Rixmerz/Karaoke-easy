@@ -38,20 +38,79 @@ def search(artist: str, title: str, duration: float | None = None, timeout=15):
     return res[0] if res else None
 
 
-def search_all(artist: str, title: str, duration: float | None = None, timeout=15):
-    """Todos los resultados con letra, ordenados (sincronizadas primero, duración más parecida)."""
-    q = {"track_name": title}
-    if artist:
-        q["artist_name"] = artist
-    req = urllib.request.Request(API + "?" + urllib.parse.urlencode(q), headers={"User-Agent": UA})
+def _get(params, timeout):
+    req = urllib.request.Request(API + "?" + urllib.parse.urlencode(params), headers={"User-Agent": UA})
     with urllib.request.urlopen(req, timeout=timeout) as r:
-        results = json.load(r)
-    if not results and artist:
-        req = urllib.request.Request(API + "?" + urllib.parse.urlencode({"q": f"{artist} {title}"}),
-                                     headers={"User-Agent": UA})
-        with urllib.request.urlopen(req, timeout=timeout) as r:
-            results = json.load(r)
-    results = [x for x in results if x.get("plainLyrics") or x.get("syncedLyrics")]
+        return json.load(r)
+
+
+_JUNK = re.compile(r"(?i)\b(official|oficial|video|v[ií]deo|audio|lyrics?|letra|hd|hq|4k|remaster(ed)?|"
+                   r"vevo|en vivo|live|versi[oó]n|clip|mv)\b")
+
+
+def clean_title(t: str) -> str:
+    t = re.sub(r"[\(\[].*?[\)\]]", "", t or "")
+    t = re.sub(r"(?i)\s(feat\.?|ft\.?|featuring)\s.*$", "", t)
+    t = _JUNK.sub("", t)
+    return re.sub(r"\s{2,}", " ", t).strip(" -|·\"'")
+
+
+def clean_artist(a: str) -> str:
+    a = re.sub(r"(?i)(vevo|\s*-\s*topic|official|oficial)$", "", (a or "").strip()).strip()
+    return re.sub(r"(?i)\s(feat\.?|ft\.?|&|y|x|,).*$", "", a).strip()
+
+
+def queries(artist: str, title: str, extra_names=()):
+    """Variantes de búsqueda, de la más precisa a la más amplia (sin repetir)."""
+    out, seen = [], set()
+
+    def add(p):
+        k = tuple(sorted((k, v.lower()) for k, v in p.items()))
+        if all(v.strip() for v in p.values()) and k not in seen:
+            seen.add(k)
+            out.append(p)
+    pairs = [(artist, title)]
+    for n in extra_names:  # nombres de archivo / títulos crudos tipo "Artista - Título (Video)"
+        pairs.append(guess_artist_title(n))
+    for a, t in list(pairs):
+        if a and t and " - " in t:  # título que trae el artista dentro
+            pairs.append(guess_artist_title(t))
+        if not a and " - " in (t or ""):
+            pairs.append(guess_artist_title(t))
+    for a, t in pairs:
+        ca, ct = clean_artist(a), clean_title(t)
+        if ca and ct:
+            add({"track_name": ct, "artist_name": ca})
+            add({"q": f"{ca} {ct}"})
+    for a, t in pairs:
+        ct = clean_title(t)
+        if ct:
+            add({"track_name": ct})
+            add({"q": ct})
+    return out
+
+
+def search_all(artist: str, title: str, duration: float | None = None, timeout=15, extra_names=(),
+               max_queries=6, log=None):
+    """Prueba varias búsquedas y junta todos los resultados con letra (sin repetidos), ordenados
+    (sincronizadas primero, duración más parecida). Para elegir con el audio, ver best_match()."""
+    results, ids, errors = [], set(), []
+    for p in queries(artist, title, extra_names)[:max_queries]:
+        try:
+            got = _get(p, timeout)
+        except Exception as e:  # una consulta caída no debe tumbar las demás
+            errors.append(e)
+            continue
+        if log:
+            log(f"LRCLIB {p}: {len(got)} resultados")
+        for x in got:
+            if (x.get("plainLyrics") or x.get("syncedLyrics")) and x.get("id") not in ids:
+                ids.add(x.get("id"))
+                results.append(x)
+        if len(results) >= 8 and any(_dur_ok(x, duration) for x in results):
+            break
+    if not results and errors:
+        raise errors[0]
 
     def score(x):
         s = 0 if x.get("syncedLyrics") else 100
@@ -59,6 +118,52 @@ def search_all(artist: str, title: str, duration: float | None = None, timeout=1
             s += abs(x["duration"] - duration) / 10
         return s
     return sorted(results, key=score)
+
+
+def _dur_ok(x, duration, tol=15):
+    return not duration or not x.get("duration") or abs(x["duration"] - duration) <= tol
+
+
+def _tokens(text):
+    return [t for t in (_norm(w) for w in LRC_RE.sub(" ", text or "").split()) if t]
+
+
+def similarity(lyrics_text: str, asr_words) -> float:
+    """Qué parte de lo que Whisper oyó aparece en la letra (0..1), tolerando errores de Whisper."""
+    heard = [t for t in (_norm(w.text) for w in asr_words) if len(t) > 2]
+    if not heard:
+        return 0.0
+    vocab = set(t for t in _tokens(lyrics_text) if len(t) > 2)
+    if not vocab:
+        return 0.0
+    hit = 0
+    for t in heard:
+        if t in vocab or (len(t) > 4 and difflib.get_close_matches(t, vocab, 1, 0.8)):
+            hit += 1
+    return hit / len(heard)
+
+
+def best_match(results, asr_words, duration=None, min_sim=0.3):
+    """Elige el resultado cuya letra más se parece a lo que Whisper oyó.
+    Devuelve (resultado, similitud) o (None, mejor_similitud) si ninguno convence."""
+    if not results:
+        return None, 0.0
+    if not asr_words:
+        return results[0], 1.0
+    best, best_s = None, -1.0
+    seen_texts = set()
+    for x in results[:15]:
+        text = x.get("syncedLyrics") or x.get("plainLyrics") or ""
+        key = " ".join(_tokens(text))[:400]
+        if key in seen_texts:
+            continue
+        seen_texts.add(key)
+        s = similarity(text, asr_words)
+        s += 0.05 if x.get("syncedLyrics") else 0
+        s -= 0.1 if not _dur_ok(x, duration, 20) else 0
+        if s > best_s:
+            best, best_s = x, s
+    return (best, best_s) if best_s >= min_sim else (None, best_s)
 
 
 def parse_lyrics(text: str):

@@ -144,3 +144,8 @@ El modo fiesta y la segunda pantalla quedan **incluidos en la versión de Steam*
 - Deja margen para descuentos de temporada (-25 % / -40 %) sin desvalorizar el producto.
 **Consecuencia:** se necesitan más ventas para la misma meta de ingresos. Las metas de validación (500 y 2.000 ventas) se mantienen porque miden demanda.
 **Ingreso neto por venta:** ~USD 10,50 tras el 30 % de Steam, antes de impuestos y del precio por país.
+
+## 2026-12-01 · Actualizaciones despachadas y letras más robustas
+- Cada build de CI publica la versión como **pre-release experimental**: las apps instaladas no la ven. Para entregarla: Actions → "Despachar actualización" → versión. Solo entonces pasa a "latest" y la app ofrece instalarla.
+- La app comprueba actualizaciones como máximo una vez al día (y al pulsar "Buscar actualizaciones"); se puede "Omitir esta versión".
+- Letras: varias búsquedas en LRCLIB (artista+título limpios, solo título, búsqueda libre, nombre del archivo) y se elige la letra que más se parece a lo que oyó Whisper. Si ninguna se parece al menos un 30 %, se usa Whisper.

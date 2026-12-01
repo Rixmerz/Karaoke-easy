@@ -140,7 +140,7 @@ class KaraokeBuilder:
             self.log("Usando letra_manual.json (tiempos editados a mano).")
             return [Word(**w) for w in json.loads(manual.read_text(encoding="utf-8"))]
         asr = self._whisper(vocals)
-        lines = self.get_lyrics()
+        lines = self.get_lyrics(asr)
         if not lines:
             words = asr
         else:
@@ -204,27 +204,39 @@ class KaraokeBuilder:
             self.log(f"Alineación forzada falló ({e}); se mantiene la sincronización aproximada.")
             return words
 
-    def get_lyrics(self):
+    def get_lyrics(self, asr=None):
         from . import lyrics
 
         text = self.o.lyrics_text
         if not text and self.o.auto_lyrics:
             artist, title = lyrics.guess_artist_title(self.src.stem)
+            extra = [self.src.stem]
             if self.o.title_hint:
+                extra.append(self.o.title_hint)
                 artist, title = self.o.artist_hint or artist, self.o.title_hint
+            dur = None
             try:
                 import soundfile as sf
 
                 dur = sf.info(str(self.work / "original.wav")).duration
-                r = lyrics.search(artist, title, dur)
+            except Exception:
+                pass
+            r, sim = None, 0.0
+            try:
+                res = lyrics.search_all(artist, title, dur, extra_names=extra, log=self.log)
+                r, sim = lyrics.best_match(res, asr or [], dur)
+                if res and not r:
+                    self.log(f"LRCLIB dio {len(res)} letras pero ninguna coincide con lo que se oye "
+                             f"(parecido {sim:.0%}); se usa la transcripción de Whisper.")
             except Exception as e:  # sin internet, etc.
                 self.log(f"No se pudo buscar la letra en LRCLIB ({e}); se usa la transcripción de Whisper.")
-                r = None
             if r:
-                self.log(f"Letra encontrada en LRCLIB: {r.get('artistName')} - {r.get('trackName')}")
+                self.log(f"Letra encontrada en LRCLIB: {r.get('artistName')} - {r.get('trackName')} "
+                         f"(coincide {min(sim, 1):.0%} con lo que se oye)")
                 text = r.get("syncedLyrics") or r.get("plainLyrics")
-            else:
-                self.log("Letra no encontrada en LRCLIB; se usa la transcripción de Whisper.")
+            elif not text:
+                self.log(f"Letra no encontrada en LRCLIB (artista '{artist}', título '{title}'); "
+                         "se usa la transcripción de Whisper.")
         if text:
             (self.work / "letra_original.txt").write_text(text, encoding="utf-8")
         return lyrics.parse_lyrics(text) if text else None
