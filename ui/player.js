@@ -364,31 +364,56 @@ function detectPitch(){ // autocorrelación: devuelve nota MIDI (float) o null
   mic.floor=rms<mic.floor?mic.floor*0.9+rms*0.1:mic.floor*0.998+rms*0.002;
   const sens=+($("micSens")?.value??50),gate=Math.max(0.008,mic.floor*3)*(2-sens/100*1.5);
   if(rms<gate){mic.hist=[];return null}
-  const sr=ctx.sampleRate,minL=Math.floor(sr/1000),maxL=Math.floor(sr/75);let best=-1,bestC=0;
-  for(let L=minL;L<=maxL;L++){let c=0;for(let i=0;i<b.length-L;i+=2)c+=b[i]*b[i+L];if(c>bestC){bestC=c;best=L}}
-  let e=0;for(let i=0;i<b.length;i+=2)e+=b[i]*b[i];if(best<0||bestC/e<0.65){mic.hist=[];return null}
+  // McLeod (NSDF): autocorrelación normalizada; se toma el PRIMER pico fuerte (>=0.9 del máximo),
+  // no el mayor, para no confundir la nota con su octava; interpolación parabólica para afinar.
+  const sr=ctx.sampleRate,minL=Math.floor(sr/1000),maxL=Math.min(Math.floor(sr/70),b.length>>1),N=b.length;
+  const nsdf=mic.nsdf||(mic.nsdf=new Float32Array(maxL+2));
+  for(let L=minL;L<=maxL+1;L++){let c=0,m2=0;for(let i=0;i<N-L;i+=2){c+=b[i]*b[i+L];m2+=b[i]*b[i]+b[i+L]*b[i+L]}nsdf[L]=m2>0?2*c/m2:0}
+  let peaks=[],L=minL;while(L<=maxL&&nsdf[L]>0)L++;
+  for(;L<=maxL;L++){if(nsdf[L]>0&&nsdf[L]>=nsdf[L-1]&&nsdf[L]>nsdf[L+1])peaks.push(L)}
+  if(!peaks.length){mic.hist=[];return null}
+  const top=Math.max(...peaks.map(k=>nsdf[k]));if(top<0.6){mic.hist=[];return null}
+  let best=peaks.find(k=>nsdf[k]>=0.9*top);
+  const y0=nsdf[best-1],y1=nsdf[best],y2=nsdf[best+1],den=y0-2*y1+y2;if(den)best+=0.5*(y0-y2)/den;
   const m=69+12*Math.log2(sr/best/440);
   // estabilidad: mediana de las 3 últimas lecturas; un pico aislado (ruido, golpe) no cuenta
   mic.hist.push(m);if(mic.hist.length>3)mic.hist.shift();if(mic.hist.length<2)return null;
   const h=mic.hist.slice().sort((a,b)=>a-b);return h[h.length>>1];
 }
 function refAt(t){if(!REF)return null;const i=Math.round(t/REF.hop);const v=REF.midi[i];return v==null?null:v+pitch}
-async function loadRef(){REF=null;try{REF=await api("pitchref?id="+song.id)}catch(e){}}
-function resetScore(){score={hit:0,tot:0};trail=[];view.init=false;$("scoreV").textContent="0"}
+// La referencia sale de la voz separada: trae respiraciones, coros y restos de instrumentos.
+// Limpieza: se rellenan cortes mínimos y se descartan notas de menos de 0,2 s.
+function cleanRef(r){const m=r.midi.slice(),n=m.length,fill=2,minRun=Math.round(0.2/r.hop);
+  for(let i=1;i<n;i++)if(m[i]==null&&m[i-1]!=null){let j=i;while(j<n&&m[j]==null&&j-i<fill)j++;if(j<n&&m[j]!=null&&j-i<=fill&&Math.abs(m[j]-m[i-1])<2)for(let k=i;k<j;k++)m[k]=m[i-1]}
+  for(let i=0;i<n;){if(m[i]==null){i++;continue}let j=i;while(j<n&&m[j]!=null)j++;if(j-i<minRun)for(let k=i;k<j;k++)m[k]=null;i=j}
+  r.midi=m;return r}
+async function loadRef(){REF=null;try{REF=cleanRef(await api("pitchref?id="+song.id))}catch(e){}}
+// Solo se puntúa donde hay letra (con margen): fuera de ella la "referencia" suele ser ruido de la separación.
+function inLyric(t){const i=curLine(t+0.3);if(i<0)return false;const l=lines[i];return t<=l[l.length-1].e+0.4}
+function resetScore(){score={hit:0,tot:0,last:null};trail=[];view.init=false;$("scoreV").textContent="0"}
 async function setScoring(on){
   scoring=on;$("player").classList.toggle("scoring",scoring);$("scoreBtn").classList.toggle("on",scoring);
   if(scoring){if(!REF){loading(true,"Preparando la línea de notas…");await loadRef();loading(false)}resetScore();
     if(!mic){try{await micOn()}catch(e){toast("Activa el micrófono para puntuar","err")}}}
 }
 $("scoreBtn").onclick=()=>setScoring(!scoring);
+// distancia en semitonos ignorando la octava (hombres y mujeres pueden cantar una octava distinta)
+const semiDist=(a,b)=>((a-b)%12+18)%12-6;
 function scoreFrame(t){
-  if(!scoring||!isPlaying())return;
-  const sung=detectPitch(),ref=refAt(t);
-  if(sung!=null)trail.push([t,sung]);while(trail.length&&trail[0][0]<t-4)trail.shift();
-  // el micrófono llega con retraso (~50-250 ms; el teléfono suma ~100 ms): comparar con la referencia reciente más parecida
-  if(ref!=null){score.tot++;if(sung!=null){let best=99;for(let dt=0,lag=mic.key==="local"?0.25:0.4;dt<=lag;dt+=0.05){const r=refAt(t-dt);if(r!=null){const d=Math.abs(((sung-r)%12+18)%12-6);if(d<best)best=d}}if(best<=1)score.hit++}}
+  if(!scoring||!isPlaying()||editMode){score.last=null;return}
+  const sung=detectPitch();
+  // tiempo real transcurrido (independiente de los FPS); un salto (seek, bucle A-B) no suma
+  const dt=score.last==null?0:t-score.last;score.last=t;const w=dt>0&&dt<0.25?dt:0;
+  if(sung!=null)trail.push([t,sung]);while(trail.length&&(trail[0][0]<t-4||trail[0][0]>t+0.5))trail.shift();
+  // el micrófono llega con retraso (~50-250 ms; el teléfono suma ~100 ms) y uno puede adelantarse un poco:
+  // se compara con la referencia más parecida en esa ventana
+  let d=null;const lag=mic&&mic.key!=="local"?0.45:0.3;
+  if(sung!=null)for(let k=-0.1;k<=lag;k+=0.05){const r=refAt(t-k);if(r!=null){const x=semiDist(sung,r);if(d==null||Math.abs(x)<Math.abs(d))d=x}}
+  if(refAt(t)!=null&&inLyric(t)&&w){
+    // crédito gradual: hasta 0,6 semitonos = completo; desde 1,6 = nada
+    score.tot+=w;if(d!=null)score.hit+=w*Math.max(0,Math.min(1,(1.6-Math.abs(d))))}
   const pct=score.tot?Math.round(score.hit/score.tot*100):0;$("scoreV").textContent=pct;
-  $("scoreHint").textContent=sung!=null&&ref!=null?(()=>{const d=((sung-ref)%12+18)%12-6;return Math.abs(d)<=1?"¡afinado!":d>0?"un poco alto":"un poco bajo"})():"";
+  $("scoreHint").textContent=d==null||refAt(t)==null?"":Math.abs(d)<=0.6?"¡afinado!":d>0?"un poco alto":"un poco bajo";
   drawNotes(t,sung);
 }
 function drawNotes(t,sung){

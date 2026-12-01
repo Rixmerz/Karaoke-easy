@@ -149,3 +149,8 @@ El modo fiesta y la segunda pantalla quedan **incluidos en la versión de Steam*
 - Cada build de CI publica la versión como **pre-release experimental**: las apps instaladas no la ven. Para entregarla: Actions → "Despachar actualización" → versión. Solo entonces pasa a "latest" y la app ofrece instalarla.
 - La app comprueba actualizaciones como máximo una vez al día (y al pulsar "Buscar actualizaciones"); se puede "Omitir esta versión".
 - Letras: varias búsquedas en LRCLIB (artista+título limpios, solo título, búsqueda libre, nombre del archivo) y se elige la letra que más se parece a lo que oyó Whisper. Si ninguna se parece al menos un 30 %, se usa Whisper.
+
+## 2026-12-01 · Puntuación más justa
+- Detector de notas McLeod (autocorrelación normalizada, primer pico fuerte, interpolación): menos errores de octava y nota más precisa.
+- Solo se puntúa donde hay letra; la referencia se limpia (notas de menos de 0,2 s fuera, microcortes rellenos).
+- Puntaje por tiempo real (no por cuadros) y con crédito gradual (completo hasta 0,6 semitonos, nada desde 1,6). Saltos, bucle A-B y modo edición no suman.
