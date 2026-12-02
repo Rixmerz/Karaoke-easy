@@ -172,3 +172,6 @@ El modo fiesta y la segunda pantalla quedan **incluidos en la versión de Steam*
 ## 2026-12-02 · 2.5.1 · Descargas en un repositorio público aparte
 **Decisión:** instaladores, modelos, pack GPU y actualizaciones se publican en `Rixmerz/karaoke-easy-releases` (público, sin código). El código pasa a privado. El pipeline publica allí con el secreto `KARAOKE_EASY_RELEASES_TOKEN`.
 **Costo:** las versiones ≤2.5.0 instaladas no verán más actualizaciones automáticas; hay que reinstalar 2.5.1 a mano una vez.
+
+## 2026-12-02 · 2.5.2 · Componentes ocultos y un solo instalador
+**Decisión:** componentes con nombres genéricos y mensajes sin nombres de tecnologías. En el repositorio de descargas solo se publica el instalador completo de la última versión; las anteriores se borran al publicar. El instalador ligero y el zip de componentes ya no se publican (el ligero sigue compilándose en CI para su prueba).

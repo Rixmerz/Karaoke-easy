@@ -207,14 +207,24 @@ jobs:
           body: |
             Instalador para Windows 10/11 (64 bits) con todos los modelos incluidos: no necesita Python ni internet para procesar (solo para buscar la letra).
 
-            1. Descarga **`KaraokeEasy-Setup-${{ env.APP_VERSION }}.exe`** (completo, funciona sin internet) o **`KaraokeEasy-Setup-Ligero-${{ env.APP_VERSION }}.exe`** (más liviano: descarga los componentes la primera vez) desde *Assets* y ejecútalo. Si SmartScreen avisa: "Más información" → "Ejecutar de todas formas".
+            1. Descarga **`KaraokeEasy-Setup-${{ env.APP_VERSION }}.exe`** desde *Assets* y ejecútalo (funciona sin internet). Si SmartScreen avisa: "Más información" → "Ejecutar de todas formas".
             2. Siguiente → Instalar → abre **Karaoke Easy**.
             3. Elige tu MP3/MP4/WAV → (opcional) *Analizar tono* y semitonos → **Crear karaoke**.
 
             Versión ${{ env.APP_VERSION }}.
-          files: |
-            Output/*.exe
-            Output/KaraokeEasy-Modelos.zip
+          files: Output/KaraokeEasy-Setup-[0-9]*.exe
+      # Solo queda disponible la versión recién publicada: se borran las anteriores y sus tags.
+      - name: Borrar versiones anteriores del repositorio de descargas
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.KARAOKE_EASY_RELEASES_TOKEN }}
+          R: Rixmerz/karaoke-easy-releases
+        run: |
+          gh api "repos/$R/releases?per_page=100" --jq ".[] | select(.tag_name != \"v$APP_VERSION\") | \"\(.id) \(.tag_name)\"" |
+          while read id tag; do
+            gh api -X DELETE "repos/$R/releases/$id" && gh api -X DELETE "repos/$R/git/refs/tags/$tag" || true
+            echo "borrada $tag"
+          done
 
   # Edición Steam (karaoke_easy/edition.py): mismo código, sin enlaces, sin actualizador propio,
   # con Steamworks en la app. No lleva instalador: Steam instala la carpeta. Ver docs/steam-build.md.
