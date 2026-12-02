@@ -107,14 +107,14 @@ class KaraokeBuilder:
         if inst.exists() and voc.exists():
             self.log("Separación ya existente, reutilizando.")
             return inst, voc
-        self.log(f"Quitando la voz con Demucs (htdemucs, {self.device})… puede tardar varios minutos.")
+        self.log(f"Quitando la voz ({self.device})… puede tardar varios minutos.")
         import soundfile as sf
         import torch
         from demucs.apply import apply_model
         from demucs.pretrained import get_model
 
-        if (paths.DEMUCS_DIR / "htdemucs.yaml").exists():
-            model = get_model("htdemucs", repo=paths.DEMUCS_DIR)  # archivo incluido, sin escribir nada
+        if paths.sep_ready():
+            model = get_model(paths.sep_name(), repo=paths.sep_dir())  # archivo incluido, sin escribir nada
         else:
             model = get_model("htdemucs")
         model.to(self.device).eval()
@@ -226,17 +226,17 @@ class KaraokeBuilder:
                 res = lyrics.search_all(artist, title, dur, extra_names=extra, log=self.log)
                 r, sim = lyrics.best_match(res, asr or [], dur)
                 if res and not r:
-                    self.log(f"LRCLIB dio {len(res)} letras pero ninguna coincide con lo que se oye "
-                             f"(parecido {sim:.0%}); se usa la transcripción de Whisper.")
+                    self.log(f"La búsqueda dio {len(res)} letras pero ninguna coincide con lo que se oye "
+                             f"(parecido {sim:.0%}); se usa la letra escuchada.")
             except Exception as e:  # sin internet, etc.
-                self.log(f"No se pudo buscar la letra en LRCLIB ({e}); se usa la transcripción de Whisper.")
+                self.log(f"No se pudo buscar la letra en internet ({e}); se usa la letra escuchada.")
             if r:
-                self.log(f"Letra encontrada en LRCLIB: {r.get('artistName')} - {r.get('trackName')} "
+                self.log(f"Letra encontrada: {r.get('artistName')} - {r.get('trackName')} "
                          f"(coincide {min(sim, 1):.0%} con lo que se oye)")
                 text = r.get("syncedLyrics") or r.get("plainLyrics")
             elif not text:
-                self.log(f"Letra no encontrada en LRCLIB (artista '{artist}', título '{title}'); "
-                         "se usa la transcripción de Whisper.")
+                self.log(f"Letra no encontrada en internet (artista '{artist}', título '{title}'); "
+                         "se usa la letra escuchada.")
         if text:
             (self.work / "letra_original.txt").write_text(text, encoding="utf-8")
         return lyrics.parse_lyrics(text) if text else None
@@ -244,9 +244,9 @@ class KaraokeBuilder:
     def _whisper(self, vocals: Path):
         cache = self.work / "whisper.json"
         if cache.exists():
-            self.log("Transcripción de Whisper ya existente, reutilizando.")
+            self.log("Letra escuchada ya existente, reutilizando.")
             return [Word(**w) for w in json.loads(cache.read_text(encoding="utf-8"))]
-        self.log(f"Transcribiendo la letra con Whisper ({self.o.whisper_model})…")
+        self.log(f"Escuchando la letra…")
         from faster_whisper import WhisperModel
 
         ctype = "float16" if self.device == "cuda" else "int8"

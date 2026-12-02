@@ -18,14 +18,15 @@ from demucs.pretrained import get_model  # noqa: E402
 import shutil  # noqa: E402
 
 DEMUCS_URL = "https://dl.fbaipublicfiles.com/demucs/hybrid_transformer/955717e8-8726e21a.th"
-paths.DEMUCS_DIR.mkdir(parents=True, exist_ok=True)
-th = paths.DEMUCS_DIR / "955717e8-8726e21a.th"
+SEP = paths.MODELS_DIR / "sep"
+SEP.mkdir(parents=True, exist_ok=True)
+th = SEP / "955717e8-8726e21a.th"
 if not th.exists():
     torch_hub_download = __import__("torch").hub.download_url_to_file
     torch_hub_download(DEMUCS_URL, str(th), hash_prefix="8726e21a")
-(paths.DEMUCS_DIR / "htdemucs.yaml").write_text("models: ['955717e8']\n", encoding="utf-8")
-get_model("htdemucs", repo=paths.DEMUCS_DIR)  # comprueba que carga desde la carpeta incluida
-print("Demucs htdemucs OK ->", paths.DEMUCS_DIR)
+(SEP / "s.yaml").write_text("models: ['955717e8']\n", encoding="utf-8")
+get_model("s", repo=SEP)  # comprueba que carga desde la carpeta incluida
+print("Separador OK ->", SEP)
 
 import torch  # noqa: E402
 from torchaudio.pipelines import MMS_FA  # noqa: E402
@@ -42,7 +43,7 @@ print("MMS_FA OK ->", aligner.model_file())
 from faster_whisper import download_model  # noqa: E402
 
 for name in sys.argv[1:] or ["base", "small"]:
-    out = paths.whisper_dir(name)
+    out = paths.MODELS_DIR / f"asr-{name}"
     download_model(name, output_dir=str(out))
     print("Whisper", name, "OK ->", out)
 

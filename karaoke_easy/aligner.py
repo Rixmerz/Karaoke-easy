@@ -18,7 +18,7 @@ _MODEL = None
 
 
 def model_file():
-    return paths.MODELS_DIR / "mms_fa_fp16.pt"
+    return paths.aln_file()
 
 
 def load_model(device="cpu"):
@@ -271,5 +271,5 @@ def align_lines(vocals_16k: np.ndarray, line_words, windows, device="cpu", log=p
         prev_end = new[-1].end
         refined += 1
     align_lines.last_refined = refined
-    log(f"Alineación forzada (MMS_FA): {refined}/{len(line_words)} versos refinados.")
+    log(f"Ajuste fino por palabra: {refined}/{len(line_words)} versos refinados.")
     return out

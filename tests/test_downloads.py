@@ -69,3 +69,17 @@ def test_update_only_from_official_releases():
         downloads.start_update("https://ejemplo.com/virus.exe")
     with pytest.raises(ValueError):
         downloads.start_update("https://github.com/Rixmerz/karaoke-easy-releases/releases/download/v2/notas.txt")
+
+
+def test_nombres_genericos_de_componentes(tmp_path, monkeypatch):
+    """Los componentes se guardan con nombres que no revelan qué tecnología usa el programa."""
+    monkeypatch.setattr(paths, "MODELS_DIR", tmp_path / "models")
+    m = paths.MODELS_DIR
+    (m / "sep").mkdir(parents=True)
+    (m / "sep" / "s.yaml").write_text("models: ['955717e8']\n")
+    (m / "aln.pt").write_bytes(b"y")
+    (m / "asr-small").mkdir()
+    (m / "asr-small" / "model.bin").write_bytes(b"z")
+    assert paths.models_ready()
+    assert paths.sep_name() == "s" and paths.sep_dir() == m / "sep"
+    assert paths.aln_file() == m / "aln.pt" and paths.whisper_dir("small") == m / "asr-small"

@@ -39,7 +39,7 @@ jobs:
           pip install -r requirements.txt pyinstaller pytest
       - name: Pruebas unitarias
         run: python -m pytest -q tests
-      - name: Descargar modelos (Demucs + Whisper small + MMS_FA)
+      - name: Descargar componentes
         run: python tools/download_models.py small
       - name: Motor (PyInstaller)
         run: pyinstaller --noconfirm KaraokeEasy.spec
@@ -205,7 +205,7 @@ jobs:
           name: Karaoke Easy ${{ env.APP_VERSION }}
           make_latest: true
           body: |
-            Instalador para Windows 10/11 (64 bits) con todos los modelos incluidos: no necesita Python ni internet para procesar (solo para buscar la letra en LRCLIB).
+            Instalador para Windows 10/11 (64 bits) con todos los modelos incluidos: no necesita Python ni internet para procesar (solo para buscar la letra).
 
             1. Descarga **`KaraokeEasy-Setup-${{ env.APP_VERSION }}.exe`** (completo, funciona sin internet) o **`KaraokeEasy-Setup-Ligero-${{ env.APP_VERSION }}.exe`** (más liviano: descarga los componentes la primera vez) desde *Assets* y ejecútalo. Si SmartScreen avisa: "Más información" → "Ejecutar de todas formas".
             2. Siguiente → Instalar → abre **Karaoke Easy**.

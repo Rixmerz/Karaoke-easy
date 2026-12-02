@@ -66,7 +66,7 @@ class App(tk.Tk):
 
         opt = ttk.LabelFrame(f, text="Opciones", padding=8)
         opt.grid(row=3, column=0, columnspan=3, sticky="ew", **pad)
-        ttk.Label(opt, text="Modelo de letra (Whisper):").grid(row=0, column=0, sticky="w")
+        ttk.Label(opt, text="Modelo de letra:").grid(row=0, column=0, sticky="w")
         ttk.Combobox(opt, textvariable=self.model_var, values=MODELS, state="readonly", width=10).grid(row=0, column=1, padx=6)
         ttk.Label(opt, text="Idioma:").grid(row=0, column=2, sticky="w", padx=(16, 0))
         ttk.Combobox(opt, textvariable=self.lang_var, values=list(LANGS), state="readonly", width=13).grid(row=0, column=3, padx=6)
@@ -87,7 +87,7 @@ class App(tk.Tk):
         ttk.Button(ly, text="Buscar letra", command=self.find_lyrics).grid(row=0, column=4, padx=4)
         self.lyrics_box = tk.Text(ly, height=8, wrap="word", undo=True)
         self.lyrics_box.grid(row=1, column=0, columnspan=5, sticky="nsew", pady=(6, 0))
-        ttk.Label(ly, foreground="#666", text="Vacío = se busca automáticamente en LRCLIB y, si no está, se usa la "
+        ttk.Label(ly, foreground="#666", text="Vacío = se busca automáticamente en internet y, si no está, se usa la "
                   "transcripción de la IA. Puede pegar o corregir la letra aquí.").grid(row=2, column=0, columnspan=5, sticky="w")
 
         bf = ttk.Frame(f)
@@ -253,7 +253,7 @@ class App(tk.Tk):
     def find_lyrics(self):
         if not self.title_var.get().strip():
             return messagebox.showwarning("Karaoke Easy", "Escriba el nombre de la canción.")
-        self.log("Buscando letra en LRCLIB…")
+        self.log("Buscando letra…")
 
         def job():
             from . import lyrics

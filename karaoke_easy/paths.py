@@ -21,7 +21,7 @@ def _models_dir() -> Path:
     if os.environ.get("KARAOKE_MODELS"):
         return Path(os.environ["KARAOKE_MODELS"])
     bundled = app_dir() / "models"
-    if (bundled / "demucs" / "htdemucs.yaml").exists():
+    if (bundled / "sep" / "s.yaml").exists() or (bundled / "demucs" / "htdemucs.yaml").exists():
         return bundled
     return _user_cache_dir() / "models"
 
@@ -30,11 +30,29 @@ MODELS_DIR = _models_dir()
 BUNDLED_MODELS = MODELS_DIR == app_dir() / "models"
 
 
+# Nombres genéricos en disco (sep/, asr-<tamaño>/, aln.pt): no revelan qué componentes usa el
+# programa. Se aceptan también los nombres antiguos de instalaciones/descargas previas a 2.5.2.
+def sep_dir() -> Path:
+    old = MODELS_DIR / "demucs"
+    return old if (old / "htdemucs.yaml").exists() and not (MODELS_DIR / "sep" / "s.yaml").exists() else MODELS_DIR / "sep"
+
+
+def sep_name() -> str:
+    return "s" if (sep_dir() / "s.yaml").exists() or sep_dir().name == "sep" else "htdemucs"
+
+
+def sep_ready() -> bool:
+    return (sep_dir() / f"{sep_name()}.yaml").exists()
+
+
+def aln_file() -> Path:
+    old = MODELS_DIR / "mms_fa_fp16.pt"
+    return old if old.exists() and not (MODELS_DIR / "aln.pt").exists() else MODELS_DIR / "aln.pt"
+
+
 def models_ready() -> bool:
-    return ((MODELS_DIR / "demucs" / "htdemucs.yaml").exists() and (MODELS_DIR / "mms_fa_fp16.pt").exists()
-            and bool(bundled_whisper_models()))
+    return sep_ready() and aln_file().exists() and bool(bundled_whisper_models())
 TORCH_HOME = MODELS_DIR / "torch"  # solo al preparar los modelos (tools/download_models.py)
-DEMUCS_DIR = MODELS_DIR / "demucs"  # htdemucs.yaml + <firma>.th: se carga directo, sin torch.hub
 
 
 def user_cache() -> Path:
@@ -48,7 +66,7 @@ def user_cache() -> Path:
 
 def setup_offline():
     """Cachés de librerías en la carpeta del usuario; los modelos incluidos se leen directamente."""
-    if not (DEMUCS_DIR / "htdemucs.yaml").exists() and (TORCH_HOME / "hub").exists():
+    if not sep_ready() and (TORCH_HOME / "hub").exists():
         os.environ["TORCH_HOME"] = str(TORCH_HOME)  # instalación antigua/desarrollo
     else:
         os.environ["TORCH_HOME"] = str(user_cache() / "torch")
@@ -57,7 +75,8 @@ def setup_offline():
 
 
 def whisper_dir(name: str) -> Path:
-    return MODELS_DIR / f"whisper-{name}"
+    new, old = MODELS_DIR / f"asr-{name}", MODELS_DIR / f"whisper-{name}"
+    return old if (old / "model.bin").exists() and not (new / "model.bin").exists() else new
 
 
 def bundled_whisper_models():

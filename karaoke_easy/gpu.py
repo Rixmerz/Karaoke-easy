@@ -159,7 +159,7 @@ def selftest() -> dict:
         float((x @ x).sum().item())  # falla si la arquitectura no está en el wheel ("no kernel image")
         r["memory_mb"] = torch.cuda.get_device_properties(0).total_memory // 1048576
         if ctranslate2.get_cuda_device_count() < 1:
-            r["error"] = "faster-whisper (ctranslate2) no ve la GPU"
+            r["error"] = "el motor de letra no ve la GPU"
             return r
         if "float16" not in ctranslate2.get_supported_compute_types("cuda"):
             r["error"] = "la GPU no admite float16 en ctranslate2"
