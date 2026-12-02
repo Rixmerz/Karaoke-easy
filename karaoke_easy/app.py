@@ -286,7 +286,7 @@ class App(tk.Tk):
         try:
             import json
             import urllib.request
-            req = urllib.request.Request("https://api.github.com/repos/Rixmerz/Karaoke-easy/releases/latest",
+            req = urllib.request.Request("https://api.github.com/repos/Rixmerz/karaoke-easy-releases/releases/latest",
                                          headers={"User-Agent": "KaraokeEasy"})
             with urllib.request.urlopen(req, timeout=8) as r:
                 rel = json.load(r)

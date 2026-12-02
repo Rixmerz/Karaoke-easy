@@ -9,7 +9,7 @@ from pathlib import Path
 
 from . import paths
 
-MODELS_URL = "https://github.com/Rixmerz/Karaoke-easy/releases/latest/download/KaraokeEasy-Modelos.zip"
+MODELS_URL = "https://github.com/Rixmerz/karaoke-easy-releases/releases/latest/download/KaraokeEasy-Modelos.zip"
 UA = {"User-Agent": "KaraokeEasy"}
 
 
@@ -64,7 +64,7 @@ MODELS = Download()
 
 
 def start_update(url: str):
-    if not url.startswith("https://github.com/Rixmerz/Karaoke-easy/releases/"):
+    if not url.startswith("https://github.com/Rixmerz/karaoke-easy-releases/releases/"):
         raise ValueError("origen de actualización no permitido")
     name = url.rsplit("/", 1)[-1]
     if not name.lower().endswith(".exe"):
@@ -98,7 +98,7 @@ def start_models(url: str = MODELS_URL):
 # El pack se publica en el Release como un manifiesto + partes de <2 GB (límite de GitHub):
 #   KaraokeEasy-GPU-<ver>.json  {"version", "sha256" (zip entero), "size", "parts": [{"name","size","sha256"}]}
 #   KaraokeEasy-GPU-<ver>.zip.001, .002, …   (cortes binarios de un único .zip; ver docs/gpu.md)
-RELEASES = "https://github.com/Rixmerz/Karaoke-easy/releases/download"
+RELEASES = "https://github.com/Rixmerz/karaoke-easy-releases/releases/download"
 GPU = Download()
 
 

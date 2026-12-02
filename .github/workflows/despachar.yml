@@ -16,12 +16,12 @@ jobs:
     steps:
       - name: Marcar como versión estable (latest)
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ secrets.KARAOKE_EASY_RELEASES_TOKEN }}
           VER: ${{ inputs.version }}
         run: |
           VER="${VER#v}"
-          id=$(gh api "repos/${{ github.repository }}/releases/tags/v$VER" --jq .id)
-          n=$(gh api "repos/${{ github.repository }}/releases/$id" --jq '[.assets[].name | select(test("^KaraokeEasy-Setup-[0-9].*\\.exe$"))] | length')
+          id=$(gh api "repos/Rixmerz/karaoke-easy-releases/releases/tags/v$VER" --jq .id)
+          n=$(gh api "repos/Rixmerz/karaoke-easy-releases/releases/$id" --jq '[.assets[].name | select(test("^KaraokeEasy-Setup-[0-9].*\\.exe$"))] | length')
           if [ "$n" = "0" ]; then echo "La release v$VER no tiene instalador; no se despacha."; exit 1; fi
-          gh api -X PATCH "repos/${{ github.repository }}/releases/$id" -F prerelease=false -f make_latest=true >/dev/null
+          gh api -X PATCH "repos/Rixmerz/karaoke-easy-releases/releases/$id" -F prerelease=false -f make_latest=true >/dev/null
           echo "v$VER despachada: las apps instaladas la verán en su próxima comprobación."

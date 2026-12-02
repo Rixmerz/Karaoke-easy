@@ -68,4 +68,4 @@ def test_update_only_from_official_releases():
     with pytest.raises(ValueError):
         downloads.start_update("https://ejemplo.com/virus.exe")
     with pytest.raises(ValueError):
-        downloads.start_update("https://github.com/Rixmerz/Karaoke-easy/releases/download/v2/notas.txt")
+        downloads.start_update("https://github.com/Rixmerz/karaoke-easy-releases/releases/download/v2/notas.txt")

@@ -438,7 +438,7 @@ def make_handler(songs: Songs, run_ffmpeg, token=None, jobs=None, lic=None, pitc
             if parts == ["api", "models", "download"]:
                 from . import downloads
                 url = self._body().get("url") or downloads.MODELS_URL
-                if not (url.startswith("https://github.com/Rixmerz/Karaoke-easy/") or url.startswith("http://127.0.0.1:")):
+                if not (url.startswith("https://github.com/Rixmerz/karaoke-easy-releases/") or url.startswith("http://127.0.0.1:")):
                     return self._json({"error": "origen no permitido"}, 400)
                 return self._json({"started": downloads.start_models(url)})
             if parts == ["api", "gpu", "download"]:

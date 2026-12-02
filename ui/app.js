@@ -474,7 +474,7 @@ async function checkUpdate(manual) {
     return;
   }
   try {
-    const r = await (await fetch("https://api.github.com/repos/Rixmerz/Karaoke-easy/releases/latest")).json();
+    const r = await (await fetch("https://api.github.com/repos/Rixmerz/karaoke-easy-releases/releases/latest")).json();
     const v = (r.tag_name || "").replace(/^v/, "");
     lsSet("ke_upd_checked", String(Date.now())); lsSet("ke_upd_pending", v);
     if (v && newer(v, VERSION) && (manual || v !== lsGet("ke_upd_skip"))) {
@@ -486,7 +486,7 @@ async function checkUpdate(manual) {
 function showUpdateBox(rel, v) {
   const box = $("updateBox"); box.style.display = "block"; box.innerHTML = `${icon("download", 15)} <b>Versión ${esc(v)} disponible</b><br>Haz clic para actualizar`;
   box.onclick = async () => {
-    if (!rel) { try { rel = await (await fetch("https://api.github.com/repos/Rixmerz/Karaoke-easy/releases/latest")).json(); } catch (e) { return toast("Sin conexión", "err"); } }
+    if (!rel) { try { rel = await (await fetch("https://api.github.com/repos/Rixmerz/karaoke-easy-releases/releases/latest")).json(); } catch (e) { return toast("Sin conexión", "err"); } }
     updateFlow(rel, v);
   };
 }

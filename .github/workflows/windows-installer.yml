@@ -186,11 +186,22 @@ jobs:
           path: Output/KaraokeEasy-Setup-[0-9]*.exe
           compression-level: 0
       # Se publica como "latest": las apps instaladas la detectan (1 vez al día) y ofrecen instalarla.
+      - name: Preparar repositorio público de descargas
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.KARAOKE_EASY_RELEASES_TOKEN }}
+        run: |
+          # Un release necesita al menos un commit; si el repo está vacío, se crea el README.
+          if ! gh api repos/Rixmerz/karaoke-easy-releases/commits?per_page=1 >/dev/null 2>&1; then
+            printf '# Karaoke Easy — descargas\n\nSolo instaladores y componentes. Software propietario: todos los derechos reservados.\n' | base64 -w0 > b64
+            gh api -X PUT repos/Rixmerz/karaoke-easy-releases/contents/README.md -f message="Inicio" -f content="$(cat b64)"
+          fi
       - name: Publicar Release y despachar actualización
         uses: softprops/action-gh-release@v2
         with:
+          repository: Rixmerz/karaoke-easy-releases
+          token: ${{ secrets.KARAOKE_EASY_RELEASES_TOKEN }}
           tag_name: v${{ env.APP_VERSION }}
-          target_commitish: ${{ github.sha }}
           name: Karaoke Easy ${{ env.APP_VERSION }}
           make_latest: true
           body: |
@@ -200,7 +211,7 @@ jobs:
             2. Siguiente → Instalar → abre **Karaoke Easy**.
             3. Elige tu MP3/MP4/WAV → (opcional) *Analizar tono* y semitonos → **Crear karaoke**.
 
-            Compilado desde ${{ github.sha }}.
+            Versión ${{ env.APP_VERSION }}.
           files: |
             Output/*.exe
             Output/KaraokeEasy-Modelos.zip
@@ -371,6 +382,8 @@ jobs:
           path: gpu-pack
       - uses: softprops/action-gh-release@v2
         with:
+          repository: Rixmerz/karaoke-easy-releases
+          token: ${{ secrets.KARAOKE_EASY_RELEASES_TOKEN }}
           tag_name: v${{ needs.gpu.outputs.version }}
           files: gpu-pack/*
 

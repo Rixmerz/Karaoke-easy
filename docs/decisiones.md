@@ -168,3 +168,7 @@ El modo fiesta y la segunda pantalla quedan **incluidos en la versión de Steam*
 - Piano real: Salamander Grand Piano V3 (CC BY 3.0, crédito visible en la vista y en `ui/piano/LEEME.txt`). Una muestra cada 3 semitonos (~4,9 MB); las vecinas se re-afinan (máx. ±1,5 semitonos, inaudible). Reverb de sala por convolución.
 - Todo el ejercicio se programa de una vez en el reloj de audio: el tempo no depende de la interfaz.
 - "Ver mi afinación" muestra tu nota y una aguja frente a la nota objetivo (cualquier octava vale).
+
+## 2026-12-02 · 2.5.1 · Descargas en un repositorio público aparte
+**Decisión:** instaladores, modelos, pack GPU y actualizaciones se publican en `Rixmerz/karaoke-easy-releases` (público, sin código). El código pasa a privado. El pipeline publica allí con el secreto `KARAOKE_EASY_RELEASES_TOKEN`.
+**Costo:** las versiones ≤2.5.0 instaladas no verán más actualizaciones automáticas; hay que reinstalar 2.5.1 a mano una vez.
