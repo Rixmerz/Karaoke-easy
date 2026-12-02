@@ -1,0 +1,42 @@
+﻿CONTRATO DE LICENCIA DE USUARIO FINAL — KARAOKE EASY
+
+Lee este contrato antes de instalar. Al instalar o usar Karaoke Easy aceptas
+estos términos. Si no los aceptas, no instales el programa.
+
+1. LICENCIA. Se te concede una licencia personal, no exclusiva, intransferible y
+   revocable para instalar y usar Karaoke Easy en tus propios equipos. El software
+   se licencia, no se vende. El titular conserva todos los derechos.
+
+2. PROHIBICIONES. No puedes, total ni parcialmente:
+   a) copiar, distribuir, compartir, publicar, vender, alquilar ni sublicenciar
+      el programa, su instalador o sus enlaces de descarga;
+   b) descompilar, desensamblar, extraer el código o aplicar ingeniería inversa,
+      salvo lo que la ley permita expresamente;
+   c) modificar el programa o crear productos derivados o competidores basados
+      en él, su diseño, su interfaz o sus funciones;
+   d) eliminar avisos de autoría, marcas o licencias.
+
+3. VERSIONES DE PRUEBA. Si recibiste el programa como probador, lo recibes solo
+   para evaluarlo. Tus comentarios pueden ser usados libremente por el titular.
+   Debes mantener en confidencialidad las funciones no publicadas y no compartir
+   capturas, grabaciones ni el instalador sin autorización escrita.
+
+4. CONTENIDO DEL USUARIO. Eres responsable de las canciones y archivos que
+   proceses y de tener derecho a usarlos. Karaoke Easy no aloja ni distribuye
+   contenido de terceros.
+
+5. COMPONENTES DE TERCEROS. Algunos componentes tienen licencias propias
+   (por ejemplo, muestras Salamander Grand Piano, CC BY 3.0); prevalecen para
+   esos componentes.
+
+6. SIN GARANTÍA. El programa se entrega "tal cual", sin garantías de ningún tipo.
+   En la máxima medida permitida por la ley, el titular no responde por daños
+   derivados de su uso.
+
+7. TERMINACIÓN. Esta licencia termina automáticamente si incumples estos
+   términos; en ese caso debes desinstalar y eliminar todas las copias.
+
+8. LEY APLICABLE. Este contrato se rige por las leyes del país de residencia del
+   titular.
+
+© 2026 Juan Pablo (Rixmerz). Todos los derechos reservados.

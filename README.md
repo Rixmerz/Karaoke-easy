@@ -96,3 +96,7 @@ Pegue el enlace (YouTube u otro sitio compatible con [yt-dlp](https://github.com
 ## Integración continua
 - **Pruebas rápidas** (`tests.yml`, Linux, ~2 min): en cada push.
 - **Instalador + Release** (`windows-installer.yml`, Windows, ~8–10 min): solo al cambiar el número en `VERSION` (o con un tag `v*`, o a mano desde *Actions → Run workflow*). Publica la Release `v<VERSION>` con el `Setup.exe`.
+
+## Licencia
+
+Software propietario. © 2026 Juan Pablo (Rixmerz). Todos los derechos reservados. Ver [LICENSE](LICENSE).

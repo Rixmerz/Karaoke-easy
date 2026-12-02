@@ -23,6 +23,7 @@ DiskSpanning=no
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 WizardStyle=modern
+LicenseFile=EULA.txt
 UninstallDisplayIcon={app}\KaraokeEasy.exe
 SetupIconFile=..\src-tauri\icons\icon.ico
 PrivilegesRequiredOverridesAllowed=dialog
