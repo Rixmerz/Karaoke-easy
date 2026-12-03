@@ -470,9 +470,9 @@ async function recStart(){
   rec.onstop=async()=>{clearInterval(recTimer);$("player").classList.remove("recording");$("recBtn").classList.remove("on");
     const blob=new Blob(chunks,{type:rec.mimeType||"audio/webm"});if(blob.size<2000)return toast("Grabación vacía","err");
     loading(true,"Guardando tu grabación…");
-    try{const r=await fetch(API.base+"api/recording?id="+song.id,{method:"POST",headers:{"X-Token":API.token,"Content-Type":"application/octet-stream"},body:blob});
+    try{const r=await fetch(API.base+"api/recording?id="+song.id+"&dur="+((Date.now()-recT0)/1000).toFixed(1)+(scoring&&score.tot?"&score="+Math.round(score.hit/score.tot*100):""),{method:"POST",headers:{"X-Token":API.token,"Content-Type":"application/octet-stream"},body:blob});
       const j=await r.json();if(!r.ok)throw new Error(j.error);
-      toast("Grabación guardada: "+j.file.split(/[\\/]/).pop(),"ok",6000);if(T?.opener)T.opener.revealItemInDir(j.file).catch(()=>{});}
+      const sid=song.id;refreshRecs();toast("Grabación guardada en Grabaciones","ok",8000,{label:"Ver",onclick:()=>{if(typeof closePlayer==="function")closePlayer();showRecs(sid,j.name)}});}
     catch(e){toast("No se pudo guardar la grabación: "+e.message,"err",6000)}finally{loading(false)}};
   rec.start(1000);recT0=Date.now();$("player").classList.add("recording");$("recBtn").classList.add("on");
   recTimer=setInterval(()=>$("recTime").textContent=fmt((Date.now()-recT0)/1000),500);if(!isPlaying())play();

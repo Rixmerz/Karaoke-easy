@@ -8,6 +8,7 @@ Cada canción procesada deja en <salida>/<nombre>_karaoke/reproductor/:
 """
 import hashlib
 import json
+import re
 import time
 from pathlib import Path
 
@@ -301,3 +302,56 @@ def import_package(src: Path, dest_root: Path | None = None):
             register(folder)
             out.append(folder)
     return out
+
+
+# ---------------- grabaciones ----------------
+# <canción>_karaoke/grabaciones/grabacion_AAAA-MM-DD_HH-MM-SS.mp3 (+ .json con fecha, duración y puntaje)
+REC_DIR = "grabaciones"
+REC_RE = re.compile(r"grabacion_(\d{4}-\d{2}-\d{2})_(\d{2})-(\d{2})-(\d{2})\.(mp3|webm)")
+
+
+def rec_dir(folder: Path) -> Path:
+    """`folder` es la carpeta reproductor/ de la canción."""
+    return Path(folder).parent / REC_DIR
+
+
+def list_recordings(folder: Path):
+    d = rec_dir(folder)
+    out = []
+    if not d.is_dir():
+        return out
+    for f in d.iterdir():
+        m = REC_RE.fullmatch(f.name)
+        if not m or not f.is_file():
+            continue
+        meta = {}
+        try:
+            meta = json.loads(f.with_suffix(".json").read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            pass
+        when = meta.get("date") or f"{m.group(1)}T{m.group(2)}:{m.group(3)}:{m.group(4)}"
+        out.append({"file": f.name, "path": str(f), "date": when, "size": f.stat().st_size,
+                    "duration": meta.get("duration"), "score": meta.get("score")})
+    out.sort(key=lambda r: r["date"], reverse=True)
+    return out
+
+
+def save_recording_meta(audio: Path, date: str, duration=None, score=None):
+    meta = {"date": date, "duration": duration, "score": score}
+    audio.with_suffix(".json").write_text(json.dumps(meta, ensure_ascii=False), encoding="utf-8")
+
+
+def recording_file(folder: Path, name: str):
+    """Ruta de una grabación de esta canción, o None si el nombre no es válido."""
+    if not REC_RE.fullmatch(name or ""):
+        return None
+    return rec_dir(folder) / name
+
+
+def delete_recording(folder: Path, name: str) -> bool:
+    f = recording_file(folder, name)
+    if f is None or not f.exists():
+        return False
+    f.unlink()
+    f.with_suffix(".json").unlink(missing_ok=True)
+    return True

@@ -21,8 +21,9 @@ async function api(path, body) {
 }
 const media = (id, name) => `${API.base}media/${id}/${name}?t=${encodeURIComponent(API.token)}`;
 
-function toast(msg, kind = "", ms = 3500) {
+function toast(msg, kind = "", ms = 3500, action) {
   const t = document.createElement("div"); t.className = "toast " + kind; t.textContent = msg;
+  if (action) { const b = document.createElement("button"); b.className = "btn sm"; b.textContent = action.label; b.onclick = () => { t.remove(); action.onclick(); }; t.appendChild(b); }
   $("toasts").appendChild(t); setTimeout(() => t.remove(), ms);
 }
 function modal(title, body, buttons) {
@@ -50,6 +51,7 @@ function go(view) {
   document.querySelectorAll(".view").forEach(v => v.classList.toggle("on", v.id === "v-" + view));
   document.querySelectorAll(".nav button").forEach(b => b.classList.toggle("on", b.dataset.view === view));
   if (view === "library") loadLibrary();
+  if (view === "recs") loadRecs(); else REC_FOCUS = null;
   if (view === "warmup") WU.open(); else if (typeof WU !== "undefined") WU.stop();
   if (view === "settings") { loadSettings(); refreshModels(); refreshLicense(); refreshGpu(); }
 }
@@ -59,7 +61,7 @@ document.querySelectorAll("[data-go]").forEach(b => b.onclick = () => go(b.datas
 // ---------------- biblioteca ----------------
 let LIB = [], LISTS = { favorites: [], playlists: [] }, TAB = "all";
 async function loadLibrary() {
-  try { [LIB, LISTS] = await Promise.all([api("library"), api("lists")]); } catch (e) { LIB = LIB || []; }
+  try { [LIB, LISTS] = await Promise.all([api("library"), api("lists"), refreshRecs()]); } catch (e) { LIB = LIB || []; }
   renderLibrary();
 }
 const saveLists = async () => { LISTS = await api("lists", LISTS); };
@@ -151,11 +153,12 @@ $("libSearch").oninput = renderLibrary; $("libSort").onchange = renderLibrary;
 function songMenu(e, s) {
   closeMenu();
   const m = document.createElement("div"); m.className = "menu"; m.id = "menu";
-  m.innerHTML = `<button data-a="play">${icon("play", 15)} Cantar</button><button data-a="fav">${icon("heart", 15)} ${isFav(s.id) ? "Quitar de favoritas" : "Añadir a favoritas"}</button><button data-a="list">${icon("list-plus", 15)} Añadir a lista…</button><button data-a="edit">${icon("pencil", 15)} Editar título y artista</button><button data-a="redo">${icon("refresh-cw", 15)} Reprocesar…</button><button data-a="export">${icon("download", 15)} Exportar (.karaoke)</button><button data-a="folder">${icon("folder-open", 15)} Abrir carpeta</button><button data-a="remove">${icon("trash-2", 15)} Quitar de la biblioteca</button>`;
+  m.innerHTML = `<button data-a="play">${icon("play", 15)} Cantar</button><button data-a="fav">${icon("heart", 15)} ${isFav(s.id) ? "Quitar de favoritas" : "Añadir a favoritas"}</button><button data-a="list">${icon("list-plus", 15)} Añadir a lista…</button><button data-a="edit">${icon("pencil", 15)} Editar título y artista</button><button data-a="redo">${icon("refresh-cw", 15)} Reprocesar…</button><button data-a="export">${icon("download", 15)} Exportar (.karaoke)</button><button data-a="recs"${recCount(s.id) ? "" : " disabled"}>${icon("circle-dot", 15)} ${recCount(s.id) ? `Grabaciones (${recCount(s.id)})` : "Sin grabaciones"}</button><button data-a="folder">${icon("folder-open", 15)} Abrir carpeta</button><button data-a="remove">${icon("trash-2", 15)} Quitar de la biblioteca</button>`;
   m.style.left = Math.min(e.clientX, innerWidth - 210) + "px"; m.style.top = e.clientY + "px";
   m.onclick = async ev => {
     const a = ev.target.closest("button")?.dataset.a; closeMenu();
     if (a === "play") openSong(s.id);
+    if (a === "recs") showRecs(s.id);
     if (a === "fav") toggleFav(s.id);
     if (a === "list") addToList(s);
     if (a === "edit") editSong(s);
@@ -168,6 +171,67 @@ function songMenu(e, s) {
   setTimeout(() => document.addEventListener("click", closeMenu, { once: true }), 0);
 }
 function closeMenu() { $("menu")?.remove(); }
+
+// ---------------- grabaciones ----------------
+let RECS = [], REC_SONG = null, REC_FOCUS = null;
+const recCount = id => RECS.filter(r => r.song === id).length;
+async function refreshRecs() {
+  try { RECS = await api("recordings"); } catch (e) { RECS = []; }
+  $("recsBadge").textContent = RECS.length; $("recsBadge").hidden = !RECS.length;
+}
+function recDate(iso) {
+  const d = new Date(iso); if (isNaN(d)) return iso;
+  return d.toLocaleDateString("es", { day: "numeric", month: "short", year: "numeric" }) + " · " +
+    d.toLocaleTimeString("es", { hour: "2-digit", minute: "2-digit" });
+}
+function showRecs(songId, file) { REC_SONG = songId || null; REC_FOCUS = file || null; go("recs"); }
+async function loadRecs() { await refreshRecs(); renderRecs(); }
+function renderRecs() {
+  const q = $("recsSearch").value.trim().toLowerCase(), when = $("recsWhen").value, now = new Date();
+  const today = now.toDateString(), weekAgo = now - 7 * 864e5;
+  let items = RECS.filter(r => (!REC_SONG || r.song === REC_SONG)
+    && (!q || `${r.title} ${r.artist}`.toLowerCase().includes(q))
+    && (when === "all" || (when === "today" ? new Date(r.date).toDateString() === today : new Date(r.date) >= weekAgo)));
+  const F = $("recsFilter"); F.hidden = !REC_SONG;
+  if (REC_SONG) {
+    const t = (LIB.find(s => s.id === REC_SONG) || RECS.find(r => r.song === REC_SONG) || {}).title || "esta canción";
+    F.innerHTML = `<span class="chip">${icon("music-2", 12)} ${esc(t)}</span><button class="btn ghost sm" id="recsAll">${icon("x", 14)} Mostrar todas</button>`;
+    $("recsAll").onclick = () => { REC_SONG = null; renderRecs(); };
+  }
+  $("recsCount").textContent = RECS.length ? `${RECS.length} ${RECS.length > 1 ? "grabaciones" : "grabación"}` : "";
+  $("recsEmpty").hidden = RECS.length > 0;
+  const L = $("recsList"); L.innerHTML = "";
+  if (RECS.length && !items.length) { L.innerHTML = `<p class="sub">No hay grabaciones con ese filtro.</p>`; return; }
+  const groups = new Map();
+  for (const r of items) { if (!groups.has(r.song)) groups.set(r.song, []); groups.get(r.song).push(r); }
+  for (const [sid, rs] of groups) {
+    const g = document.createElement("div"), h = hueOf(rs[0].title); g.className = "rec-group";
+    const bg = rs[0].cover ? `background-image:url('${media(sid, "cover.jpg")}')` : `background:linear-gradient(135deg,hsl(${h} 70% 45%),hsl(${(h + 60) % 360} 70% 22%))`;
+    g.innerHTML = `<div class="rec-head"><div class="rec-cover" style="${bg}"></div><div><b>${esc(rs[0].title || "(sin título)")}</b><span>${esc(rs[0].artist || "")} · ${rs.length} ${rs.length > 1 ? "grabaciones" : "grabación"}</span></div></div>`;
+    for (const r of rs) {
+      const row = document.createElement("div"); row.className = "rec-row" + (r.file === REC_FOCUS ? " focus" : "");
+      row.innerHTML = `<button class="btn ghost sm rp" title="Escuchar">${icon("play", 16)}</button>
+        <div class="rec-info"><b>${esc(recDate(r.date))}</b><span>${r.duration ? fmt(r.duration) : ""}${r.score != null ? ` · ${icon("award", 12)} ${Math.round(r.score)} pts` : ""}</span></div>
+        <audio preload="none" src="${API.base}media/${sid}/rec/${encodeURIComponent(r.file)}?t=${encodeURIComponent(API.token)}"></audio>
+        <button class="btn ghost sm rf" title="Mostrar en la carpeta">${icon("folder-open", 15)}</button>
+        <button class="btn ghost sm rd" title="Borrar">${icon("trash-2", 15)}</button>`;
+      const au = row.querySelector("audio"), pb = row.querySelector(".rp");
+      pb.onclick = () => {
+        document.querySelectorAll(".rec-row audio").forEach(o => { if (o !== au) { o.pause(); o.controls = false; } });
+        au.controls = true; au.paused ? au.play() : au.pause();
+      };
+      au.onplay = () => pb.innerHTML = icon("pause", 16); au.onpause = au.onended = () => pb.innerHTML = icon("play", 16);
+      row.querySelector(".rf").onclick = () => T?.opener ? T.opener.revealItemInDir(r.path).catch(() => openPath(r.path.replace(/[\\/][^\\/]+$/, ""))) : openPath(r.path.replace(/[\\/][^\\/]+$/, ""));
+      row.querySelector(".rd").onclick = () => modal("Borrar grabación", `<p>¿Borrar la grabación del <b>${esc(recDate(r.date))}</b> de “${esc(r.title || "")}”? No se puede deshacer.</p>`, [
+        { label: "Cancelar" },
+        { label: "Borrar", primary: true, onclick: async () => { await api("recording/delete", { id: sid, file: r.file }); toast("Grabación borrada", "ok", 1800); loadRecs(); } }]);
+      g.appendChild(row);
+    }
+    L.appendChild(g);
+  }
+  if (REC_FOCUS) setTimeout(() => L.querySelector(".rec-row.focus")?.scrollIntoView({ block: "center", behavior: "smooth" }), 50);
+}
+$("recsSearch").oninput = renderRecs; $("recsWhen").onchange = renderRecs;
 
 // ---------------- modo fiesta ----------------
 let PARTY = null;   // {ids:[...], i}

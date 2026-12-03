@@ -309,6 +309,17 @@ def make_handler(songs: Songs, run_ffmpeg, token=None, jobs=None, lic=None, pitc
                 if parts[0] == "api":
                     if parts[1:] == ["library"]:
                         return self._json(songs.all())
+                    if parts[1:] == ["recordings"]:
+                        want = q.get("id", [""])[0]
+                        out = []
+                        for sg in songs.all():
+                            if want and sg["id"] != want:
+                                continue
+                            for r in library.list_recordings(Path(sg["folder"])):
+                                out.append({**r, "song": sg["id"], "title": sg.get("title"), "artist": sg.get("artist"),
+                                            "cover": sg.get("cover")})
+                        out.sort(key=lambda r: r["date"], reverse=True)
+                        return self._json(out)
                     folder = songs.folder(q.get("id", [""])[0])
                     if folder is None:
                         return self._json({"error": "canción no encontrada"}, 404)
@@ -332,6 +343,10 @@ def make_handler(songs: Songs, run_ffmpeg, token=None, jobs=None, lic=None, pitc
                         except Exception as e:
                             return self._json({"error": str(e)}, 500)
                         return self._json(r or {"pending": True})
+                if parts[0] == "media" and len(parts) == 4 and parts[2] == "rec":
+                    folder = songs.folder(parts[1])
+                    f = library.recording_file(folder, parts[3]) if folder else None
+                    return self._file(f) if f else self.send_error(404)
                 if parts[0] == "media" and len(parts) == 3:
                     folder = songs.folder(parts[1])
                     if folder is None:
@@ -466,9 +481,10 @@ def make_handler(songs: Songs, run_ffmpeg, token=None, jobs=None, lic=None, pitc
                 if n <= 0 or n > 500 * 1024 * 1024:
                     return self._json({"error": "grabación vacía o demasiado grande"}, 400)
                 import time as _t
-                rec_dir = folder.parent / "grabaciones"
+                rec_dir = library.rec_dir(folder)
                 rec_dir.mkdir(exist_ok=True)
-                stamp = _t.strftime("%Y-%m-%d_%H-%M-%S")
+                now = _t.localtime()
+                stamp = _t.strftime("%Y-%m-%d_%H-%M-%S", now)
                 raw = rec_dir / f"grabacion_{stamp}.webm"
                 with open(raw, "wb") as f:
                     left = n
@@ -485,7 +501,18 @@ def make_handler(songs: Songs, run_ffmpeg, token=None, jobs=None, lic=None, pitc
                     out = mp3
                 except Exception:
                     out = raw
-                return self._json({"ok": True, "file": str(out), "folder": str(rec_dir)})
+                def num(k):
+                    try:
+                        return round(float(q[k][0]), 1)
+                    except (KeyError, ValueError):
+                        return None
+                library.save_recording_meta(out, _t.strftime("%Y-%m-%dT%H:%M:%S", now), num("dur"), num("score"))
+                return self._json({"ok": True, "file": str(out), "name": out.name, "folder": str(rec_dir)})
+            if parts == ["api", "recording", "delete"]:
+                b = self._body()
+                folder = songs.folder(b.get("id", ""))
+                ok = bool(folder) and library.delete_recording(folder, b.get("file", ""))
+                return self._json({"ok": ok}, 200 if ok else 404)
             if parts == ["api", "export"]:
                 b = self._body()
                 folders = [songs.folder(i) for i in b.get("ids", [])]

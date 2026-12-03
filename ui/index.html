@@ -14,6 +14,7 @@
       <button data-view="library" class="on"><span class="ico"><i data-icon="library"></i></span><span class="lbl">Biblioteca</span></button>
       <button data-view="new"><span class="ico"><i data-icon="plus"></i></span><span class="lbl">Nueva canción</span></button>
       <button data-view="warmup"><span class="ico"><i data-icon="music"></i></span><span class="lbl">Calentamiento</span></button>
+      <button data-view="recs"><span class="ico"><i data-icon="circle-dot"></i></span><span class="lbl">Grabaciones</span><span class="badge" id="recsBadge" hidden>0</span></button>
       <button data-view="jobs"><span class="ico"><i data-icon="loader-circle"></i></span><span class="lbl">En proceso</span><span class="badge" id="jobsBadge" hidden>0</span></button>
       <button data-view="settings"><span class="ico"><i data-icon="settings"></i></span><span class="lbl">Ajustes</span></button>
     </nav>
@@ -89,6 +90,17 @@
       <div class="jobs" id="jobsList"></div>
       <div class="empty" id="jobsEmpty"><div class="big"><i data-icon="sparkles" data-size="52"></i></div><h2>Nada en proceso</h2><p>Las canciones que añadas aparecerán aquí mientras se preparan.</p>
         <button class="btn pri" data-go="new"><i data-icon="plus"></i> Nueva canción</button></div>
+    </section>
+
+    <!-- GRABACIONES -->
+    <section class="view" id="v-recs">
+      <div class="head"><div class="grow"><h1>Grabaciones</h1><p class="sub" id="recsCount"></p></div>
+        <input class="field search" id="recsSearch" placeholder="Buscar canción…">
+        <select class="field" id="recsWhen"><option value="all">Todas</option><option value="today">Hoy</option><option value="week">Esta semana</option></select></div>
+      <div class="recs-filter" id="recsFilter" hidden></div>
+      <div class="recs" id="recsList"></div>
+      <div class="empty" id="recsEmpty" hidden><div class="big"><i data-icon="mic" data-size="52"></i></div><h2>Aún no hay grabaciones</h2>
+        <p>Abre una canción y pulsa el botón de grabar <b>●</b> en el reproductor. Tus grabaciones aparecerán aquí con su fecha y hora.</p></div>
     </section>
 
     <!-- CALENTAMIENTO -->

@@ -175,3 +175,6 @@ El modo fiesta y la segunda pantalla quedan **incluidos en la versión de Steam*
 
 ## 2026-12-02 · 2.5.2 · Componentes ocultos y un solo instalador
 **Decisión:** componentes con nombres genéricos y mensajes sin nombres de tecnologías. En el repositorio de descargas solo se publica el instalador completo de la última versión; las anteriores se borran al publicar. El instalador ligero y el zip de componentes ya no se publican (el ligero sigue compilándose en CI para su prueba).
+
+## 2026-12-03 · 2.6.0 · Sección «Grabaciones»
+**Decisión:** las grabaciones siguen guardándose en `<canción>_karaoke/grabaciones/` (MP3 con fecha y hora en el nombre) y ahora llevan un `.json` con fecha, duración y puntaje. Nueva sección «Grabaciones» agrupada por canción (escuchar, mostrar en carpeta, borrar, buscar, filtrar por Hoy/Semana) y acceso «Grabaciones (n)» desde el menú de cada canción, que abre la sección filtrada. Al guardar, el aviso tiene «Ver» y lleva a la grabación resaltada.
