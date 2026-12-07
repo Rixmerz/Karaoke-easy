@@ -494,20 +494,24 @@ def make_handler(songs: Songs, run_ffmpeg, token=None, jobs=None, lic=None, pitc
                             break
                         f.write(chunk)
                         left -= len(chunk)
-                mp3 = raw.with_suffix(".mp3")
-                try:
-                    run_ffmpeg(["-i", str(raw), "-c:a", "libmp3lame", "-b:a", "256k", str(mp3)])
-                    raw.unlink()
-                    out = mp3
-                except Exception:
-                    out = raw
+                video = q.get("video", ["0"])[0] == "1"
+                out = raw
+                if not video:  # el video se queda en .webm (se reproduce directo en la app)
+                    mp3 = raw.with_suffix(".mp3")
+                    try:
+                        run_ffmpeg(["-i", str(raw), "-c:a", "libmp3lame", "-b:a", "256k", str(mp3)], timeout=180)
+                        raw.unlink()
+                        out = mp3
+                    except Exception:
+                        mp3.unlink(missing_ok=True)
+                        out = raw
                 def num(k):
                     try:
                         return round(float(q[k][0]), 1)
                     except (KeyError, ValueError):
                         return None
-                library.save_recording_meta(out, _t.strftime("%Y-%m-%dT%H:%M:%S", now), num("dur"), num("score"))
-                return self._json({"ok": True, "file": str(out), "name": out.name, "folder": str(rec_dir)})
+                library.save_recording_meta(out, _t.strftime("%Y-%m-%dT%H:%M:%S", now), num("dur"), num("score"), video)
+                return self._json({"ok": True, "file": str(out), "name": out.name, "folder": str(rec_dir), "video": video})
             if parts == ["api", "recording", "delete"]:
                 b = self._body()
                 folder = songs.folder(b.get("id", ""))

@@ -331,13 +331,14 @@ def list_recordings(folder: Path):
             pass
         when = meta.get("date") or f"{m.group(1)}T{m.group(2)}:{m.group(3)}:{m.group(4)}"
         out.append({"file": f.name, "path": str(f), "date": when, "size": f.stat().st_size,
-                    "duration": meta.get("duration"), "score": meta.get("score")})
+                    "duration": meta.get("duration"), "score": meta.get("score"),
+                    "video": bool(meta.get("video"))})
     out.sort(key=lambda r: r["date"], reverse=True)
     return out
 
 
-def save_recording_meta(audio: Path, date: str, duration=None, score=None):
-    meta = {"date": date, "duration": duration, "score": score}
+def save_recording_meta(audio: Path, date: str, duration=None, score=None, video=False):
+    meta = {"date": date, "duration": duration, "score": score, "video": bool(video)}
     audio.with_suffix(".json").write_text(json.dumps(meta, ensure_ascii=False), encoding="utf-8")
 
 

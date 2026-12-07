@@ -43,9 +43,11 @@ def ffmpeg_exe() -> str:
     return imageio_ffmpeg.get_ffmpeg_exe()
 
 
-def run_ffmpeg(args, cwd=None):
-    cmd = [ffmpeg_exe(), "-y", "-hide_banner", "-loglevel", "error", *args]
-    p = subprocess.run(cmd, cwd=cwd, capture_output=True, encoding="utf-8", errors="replace", creationflags=NO_WINDOW)
+def run_ffmpeg(args, cwd=None, timeout=None):
+    cmd = [ffmpeg_exe(), "-y", "-nostdin", "-hide_banner", "-loglevel", "error", *args]
+    # sin stdin: en la app sin consola ffmpeg podía quedarse esperando teclado para siempre
+    p = subprocess.run(cmd, cwd=cwd, capture_output=True, stdin=subprocess.DEVNULL, encoding="utf-8",
+                       errors="replace", creationflags=NO_WINDOW, timeout=timeout)
     if p.returncode != 0:
         raise RuntimeError("ffmpeg falló:\n" + p.stderr[-2000:])
 

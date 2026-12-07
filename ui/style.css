@@ -363,3 +363,7 @@ body.lyrics-only #player{cursor:none}
 .rec-row audio{width:100%;order:9;height:34px}.rec-row audio:not([controls]){display:none}
 .toast .btn{margin-left:12px}
 .menu button[disabled]{opacity:.45;pointer-events:none}
+
+#camPrev{position:absolute;right:18px;top:64px;width:240px;aspect-ratio:16/9;object-fit:cover;border-radius:12px;z-index:4;display:none;transform:scaleX(-1);box-shadow:0 6px 24px #0009;background:#000}
+#player.cam #camPrev{display:block}
+.rec-row video{width:100%;max-width:420px;border-radius:10px;margin-top:6px;grid-column:1/-1;background:#000}

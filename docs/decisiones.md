@@ -178,3 +178,7 @@ El modo fiesta y la segunda pantalla quedan **incluidos en la versión de Steam*
 
 ## 2026-12-03 · 2.6.0 · Sección «Grabaciones»
 **Decisión:** las grabaciones siguen guardándose en `<canción>_karaoke/grabaciones/` (MP3 con fecha y hora en el nombre) y ahora llevan un `.json` con fecha, duración y puntaje. Nueva sección «Grabaciones» agrupada por canción (escuchar, mostrar en carpeta, borrar, buscar, filtrar por Hoy/Semana) y acceso «Grabaciones (n)» desde el menú de cada canción, que abre la sección filtrada. Al guardar, el aviso tiene «Ver» y lleva a la grabación resaltada.
+
+## 2.7.0
+- Grabación con cámara: botón "Cámara" en el reproductor (vista previa en espejo). Si está activa al grabar, se guarda un video .webm con la pista y la voz; en Grabaciones se reproduce como video.
+- Arreglo: guardar una grabación podía quedarse cargando para siempre. ffmpeg ahora corre sin stdin (`-nostdin` + DEVNULL) y con límite de tiempo; la interfaz corta a los 4 min y siempre cierra la pantalla de carga.

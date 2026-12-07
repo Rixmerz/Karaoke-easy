@@ -211,13 +211,13 @@ function renderRecs() {
     for (const r of rs) {
       const row = document.createElement("div"); row.className = "rec-row" + (r.file === REC_FOCUS ? " focus" : "");
       row.innerHTML = `<button class="btn ghost sm rp" title="Escuchar">${icon("play", 16)}</button>
-        <div class="rec-info"><b>${esc(recDate(r.date))}</b><span>${r.duration ? fmt(r.duration) : ""}${r.score != null ? ` · ${icon("award", 12)} ${Math.round(r.score)} pts` : ""}</span></div>
-        <audio preload="none" src="${API.base}media/${sid}/rec/${encodeURIComponent(r.file)}?t=${encodeURIComponent(API.token)}"></audio>
+        <div class="rec-info"><b>${r.video ? icon("video", 13) + " " : ""}${esc(recDate(r.date))}</b><span>${r.duration ? fmt(r.duration) : ""}${r.score != null ? ` · ${icon("award", 12)} ${Math.round(r.score)} pts` : ""}</span></div>
+        <${r.video ? "video" : "audio"} preload="none" playsinline src="${API.base}media/${sid}/rec/${encodeURIComponent(r.file)}?t=${encodeURIComponent(API.token)}"></${r.video ? "video" : "audio"}>
         <button class="btn ghost sm rf" title="Mostrar en la carpeta">${icon("folder-open", 15)}</button>
         <button class="btn ghost sm rd" title="Borrar">${icon("trash-2", 15)}</button>`;
-      const au = row.querySelector("audio"), pb = row.querySelector(".rp");
+      const au = row.querySelector("audio,video"), pb = row.querySelector(".rp");
       pb.onclick = () => {
-        document.querySelectorAll(".rec-row audio").forEach(o => { if (o !== au) { o.pause(); o.controls = false; } });
+        document.querySelectorAll(".rec-row audio,.rec-row video").forEach(o => { if (o !== au) { o.pause(); o.controls = false; } });
         au.controls = true; au.paused ? au.play() : au.pause();
       };
       au.onplay = () => pb.innerHTML = icon("pause", 16); au.onpause = au.onended = () => pb.innerHTML = icon("play", 16);

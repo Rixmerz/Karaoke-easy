@@ -178,6 +178,7 @@
   <div id="ptitle"><h1 id="t1"></h1><h2 id="t2"></h2></div>
   <canvas id="notes"></canvas>
   <div id="scoreBox"><div class="sub">Puntuación</div><b id="scoreV">0</b><span id="scoreHint"></span></div>
+  <video id="camPrev" muted playsinline></video>
   <div id="recTag"><span class="recdot"></span> Grabando <span id="recTime">0:00</span></div>
   <div id="lyrics"><div id="wait"></div><div id="dots"></div><div class="line" id="L0"></div><div class="line next" id="L1"></div></div>
   <div id="ptop"><button class="pb" id="back"><i data-icon="arrow-left"></i> Biblioteca</button>
@@ -260,6 +261,7 @@
         <label>Eco</label><input id="echo" type="range" min="0" max="100" value="35" style="width:80px"></div>
       <button class="pb" id="scoreBtn" title="Línea de notas y puntuación de afinación (necesita el micrófono)"><i data-icon="award" data-size="15"></i> Puntuación</button>
       <button class="pb" id="recBtn" title="Grabar tu interpretación (pista + tu voz)"><i data-icon="circle-dot" data-size="15"></i> Grabar</button>
+      <button class="pb" id="camBtn" title="Grabar también con la cámara (video + audio)"><i data-icon="video" data-size="15"></i> Cámara</button>
     </div>
     <div id="help">Espacio play/pausa · V voz · I solo voz · ↑↓ volumen de voz · ←→ ±5 s · +/− tono · [ ] velocidad · A/B repetir · F pantalla completa · L letra · E ajustar · Esc salir</div>
   </div>

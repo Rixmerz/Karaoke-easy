@@ -105,7 +105,7 @@ $("abClear").onclick=()=>{A=B=null;drawAB();$("aBtn").classList.remove("on");$("
 async function setFull(on){try{if(T?.window){await T.window.getCurrentWindow().setFullscreen(on)}else if(on)await document.documentElement.requestFullscreen();else if(document.fullscreenElement)await document.exitFullscreen()}catch(e){}}
 let isFull=false;$("fsBtn").onclick=()=>{isFull=!isFull;setFull(isFull)};
 function closePlayer(){if(dirty&&!confirm("Hay cambios de sincronía sin guardar. ¿Salir igualmente?"))return;
-  recStop();micOff();pause();PARTY=null;DUEL=null;$("turn").classList.remove("on");$("ranking").classList.remove("on");$("nextUp").classList.remove("on");clearInterval(nuTimer);isFull=false;setFull(false);$("player").classList.remove("on");editMode=false;dirty=false;$("edit").classList.remove("open");$("player").classList.remove("editing");setSide(false);loadLibrary()}
+  recStop();camOff();micOff();pause();PARTY=null;DUEL=null;$("turn").classList.remove("on");$("ranking").classList.remove("on");$("nextUp").classList.remove("on");clearInterval(nuTimer);isFull=false;setFull(false);$("player").classList.remove("on");editMode=false;dirty=false;$("edit").classList.remove("open");$("player").classList.remove("editing");setSide(false);loadLibrary()}
 $("back").onclick=closePlayer;
 function setSide(on){$("side").classList.toggle("open",on);$("listBtn").classList.toggle("on",on)}
 $("listBtn").onclick=()=>setSide(!$("side").classList.contains("open"));$("sideClose").onclick=()=>setSide(false);
@@ -461,20 +461,33 @@ $("resClose").onclick=()=>$("result").classList.remove("on");
 // ---------- grabación ----------
 let rec=null,recDest=null,recT0=0,recTimer=null;
 function ensureRecDest(){if(recDest)return recDest;setupAudio();recDest=ctx.createMediaStreamDestination();gMaster.connect(recDest);return recDest}
+let cam=null;
+async function camOn(){
+  cam=await navigator.mediaDevices.getUserMedia({video:{width:{ideal:1280},height:{ideal:720},frameRate:{ideal:30}},audio:false});
+  $("camPrev").srcObject=cam;$("camPrev").play().catch(()=>{});$("player").classList.add("cam");$("camBtn").classList.add("on")}
+function camOff(){if(cam)cam.getTracks().forEach(t=>t.stop());cam=null;$("camPrev").srcObject=null;$("player").classList.remove("cam");$("camBtn").classList.remove("on")}
+$("camBtn").onclick=async()=>{if(rec&&rec.state==="recording")return toast("Detén la grabación para cambiar la cámara");
+  if(cam)return camOff();try{await camOn();toast("Cámara lista: al grabar se guarda el video con tu voz","ok",3500)}catch(e){toast("No se pudo abrir la cámara: "+(e.message||e.name),"err",5000)}};
 async function recStart(){
   ensureRecDest();if(!mic){try{await micOn()}catch(e){toast("Se grabará solo la pista (sin micrófono)","",3500)}}
   for(const ch of Object.values(MICS))if(!ch.recConnected){ch.gain.connect(recDest);ch.recConnected=true}
-  const mime=MediaRecorder.isTypeSupported("audio/webm;codecs=opus")?"audio/webm;codecs=opus":"";
-  const chunks=[];rec=new MediaRecorder(recDest.stream,mime?{mimeType:mime,audioBitsPerSecond:192000}:{});
-  rec.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};
-  rec.onstop=async()=>{clearInterval(recTimer);$("player").classList.remove("recording");$("recBtn").classList.remove("on");
-    const blob=new Blob(chunks,{type:rec.mimeType||"audio/webm"});if(blob.size<2000)return toast("Grabación vacía","err");
+  const withVideo=!!(cam&&cam.getVideoTracks().some(t=>t.readyState==="live"));
+  const stream=withVideo?new MediaStream([...cam.getVideoTracks(),...recDest.stream.getAudioTracks()]):recDest.stream;
+  const pick=l=>l.find(m=>MediaRecorder.isTypeSupported(m))||"";
+  const mime=withVideo?pick(["video/webm;codecs=vp9,opus","video/webm;codecs=vp8,opus","video/webm"]):pick(["audio/webm;codecs=opus"]);
+  const opts=mime?{mimeType:mime,audioBitsPerSecond:192000}:{};if(withVideo)opts.videoBitsPerSecond=4000000;
+  const chunks=[];const r0=rec=new MediaRecorder(stream,opts);
+  r0.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};
+  r0.onstop=async()=>{clearInterval(recTimer);$("player").classList.remove("recording");$("recBtn").classList.remove("on");
+    const blob=new Blob(chunks,{type:r0.mimeType||(withVideo?"video/webm":"audio/webm")});if(blob.size<2000)return toast("Grabación vacía","err");
+    const sid=song.id,dur=((Date.now()-recT0)/1000).toFixed(1),sc=scoring&&score.tot?"&score="+Math.round(score.hit/score.tot*100):"";
     loading(true,"Guardando tu grabación…");
-    try{const r=await fetch(API.base+"api/recording?id="+song.id+"&dur="+((Date.now()-recT0)/1000).toFixed(1)+(scoring&&score.tot?"&score="+Math.round(score.hit/score.tot*100):""),{method:"POST",headers:{"X-Token":API.token,"Content-Type":"application/octet-stream"},body:blob});
-      const j=await r.json();if(!r.ok)throw new Error(j.error);
-      const sid=song.id;refreshRecs();toast("Grabación guardada en Grabaciones","ok",8000,{label:"Ver",onclick:()=>{if(typeof closePlayer==="function")closePlayer();showRecs(sid,j.name)}});}
-    catch(e){toast("No se pudo guardar la grabación: "+e.message,"err",6000)}finally{loading(false)}};
-  rec.start(1000);recT0=Date.now();$("player").classList.add("recording");$("recBtn").classList.add("on");
+    const ab=new AbortController(),to=setTimeout(()=>ab.abort(),240000);
+    try{const r=await fetch(API.base+"api/recording?id="+sid+"&dur="+dur+sc+(withVideo?"&video=1":""),{method:"POST",headers:{"X-Token":API.token,"Content-Type":"application/octet-stream"},body:blob,signal:ab.signal});
+      let j={};try{j=await r.json()}catch{}if(!r.ok)throw new Error(j.error||("error "+r.status));
+      refreshRecs();toast(withVideo?"Video guardado en Grabaciones":"Grabación guardada en Grabaciones","ok",8000,{label:"Ver",onclick:()=>{if(typeof closePlayer==="function")closePlayer();showRecs(sid,j.name)}});}
+    catch(e){toast("No se pudo guardar la grabación: "+(e.name==="AbortError"?"tardó demasiado":e.message),"err",6000)}finally{clearTimeout(to);loading(false)}};
+  r0.start(1000);recT0=Date.now();$("player").classList.add("recording");$("recBtn").classList.add("on");
   recTimer=setInterval(()=>$("recTime").textContent=fmt((Date.now()-recT0)/1000),500);if(!isPlaying())play();
 }
 function recStop(){if(rec&&rec.state!=="inactive")rec.stop()}
