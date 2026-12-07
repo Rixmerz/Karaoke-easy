@@ -49,10 +49,31 @@ function prefs(id){try{return JSON.parse(localStorage.getItem("ke_pref_"+id)||"{
 function savePref(k,v){if(!song)return;const p=prefs(song.id);p[k]=v;try{localStorage.setItem("ke_pref_"+song.id,JSON.stringify(p))}catch(e){}}
 function drawMarks(){const m=$("marks");m.innerHTML="";const d=song.duration||inst.duration||1;
   for(const l of lines){const i=document.createElement("i");i.style.left=(l[0].s/d*100)+"%";m.appendChild(i)}}
+function retext(l,txt,s0,e0){ // reparte el tiempo del verso entre las palabras nuevas según su largo
+  const ws=txt.trim().split(/\s+/).filter(Boolean);if(!ws.length)return null;
+  const s=s0??l[0].s,e=Math.max((e0??l[l.length-1].e),s+0.3*ws.length),tot=ws.reduce((a,w)=>a+w.length+1,0);let t=s;
+  return ws.map(w=>{const d=(e-s)*(w.length+1)/tot;const o={w,s:+t.toFixed(3),e:+(t+d).toFixed(3)};t+=d;return o})}
+function editLineText(i,el){if(!editMode)setEdit(true);const tx=el.querySelector(".tx"),old=tx.textContent;
+  tx.contentEditable="true";tx.classList.add("editing");tx.focus();document.getSelection().selectAllChildren(tx);
+  const done=ok=>{tx.onblur=tx.onkeydown=null;tx.contentEditable="false";tx.classList.remove("editing");const v=tx.textContent.trim();
+    if(!ok||v===old.trim()){tx.textContent=old;return}
+    snapshot();if(!v){lines.splice(i,1);toast("Verso borrado")}else lines[i]=retext(lines[i],v);drawMarks();buildList();updEditCur()};
+  tx.onkeydown=e=>{e.stopPropagation();if(e.key==="Enter"){e.preventDefault();done(true)}else if(e.key==="Escape"){e.preventDefault();done(false)}};
+  tx.onblur=()=>done(true)}
+function addLineAfter(i){snapshot();const prev=lines[i],next=lines[i+1];
+  const s=prev?prev[prev.length-1].e+0.1:Math.max(0,(next?next[0].s:inst.currentTime)-3),e=next?Math.max(s+0.5,next[0].s-0.1):s+3;
+  lines.splice(i+1,0,retext([{s,e}],"(nuevo verso)",s,e));drawMarks();buildList();
+  const el=$("lineList").querySelector(`.li[data-i="${i+1}"]`);if(el){el.scrollIntoView({block:"center"});editLineText(i+1,el)}}
 function buildList(){const box=$("lineList");box.innerHTML="";lines.forEach((l,i)=>{const d=document.createElement("div");d.className="li";d.dataset.i=i;
-  d.innerHTML=`<small>${fmt(l[0].s)}</small><span class="tx"></span><span class="nb"><button data-d="-1" title="Antes 0,05 s">−</button><button data-d="1" title="Después 0,05 s">+</button></span>`;
+  d.innerHTML=`<small>${fmt(l[0].s)}</small><span class="tx" title="Doble clic para editar el texto"></span><span class="nb"><button data-d="-1" title="Antes 0,05 s">−</button><button data-d="1" title="Después 0,05 s">+</button><button data-a="ed" title="Editar texto">✎</button><button data-a="add" title="Añadir verso debajo">＋</button><button data-a="del" title="Borrar verso">✕</button></span>`;
   d.querySelector(".tx").textContent=l.map(w=>w.w).join(" ");
-  d.onclick=e=>{const b=e.target.closest("button");if(b){e.stopPropagation();snapshot();shiftLine(i,0.05*+b.dataset.d);drawMarks();buildList();updEditCur();return}seekTo(Math.max(0,l[0].s-1.5))};box.appendChild(d)})}
+  d.ondblclick=e=>{if(e.target.closest("button"))return;e.preventDefault();editLineText(i,d)};
+  d.onclick=e=>{if(d.querySelector(".tx.editing"))return;const b=e.target.closest("button");if(b){e.stopPropagation();
+      if(b.dataset.a==="ed")return editLineText(i,d);if(b.dataset.a==="add")return addLineAfter(i);
+      if(b.dataset.a==="del"){snapshot();lines.splice(i,1);drawMarks();buildList();updEditCur();return toast("Verso borrado (Ctrl+Z para deshacer)")}
+      snapshot();shiftLine(i,0.05*+b.dataset.d);drawMarks();buildList();updEditCur();return}seekTo(Math.max(0,l[0].s-1.5))};box.appendChild(d)});
+  if(editMode){const add=document.createElement("button");add.className="btn ghost sm";add.style.margin="8px";add.textContent="＋ Añadir verso al final";
+    add.onclick=()=>addLineAfter(lines.length-1);box.appendChild(add)}}
 
 // ---------- Transporte ----------
 function isPlaying(){return !inst.paused}
@@ -110,7 +131,7 @@ $("back").onclick=closePlayer;
 function setSide(on){$("side").classList.toggle("open",on);$("listBtn").classList.toggle("on",on)}
 $("listBtn").onclick=()=>setSide(!$("side").classList.contains("open"));$("sideClose").onclick=()=>setSide(false);
 function setEdit(on){if(!on&&dirty&&!confirm("Hay cambios sin guardar en la sincronía. ¿Salir sin guardar?\n(Pulsa Cancelar y luego Guardar para conservarlos)"))return;
-  editMode=on;$("edit").classList.toggle("open",on);$("editBtn").classList.toggle("on",on);$("player").classList.toggle("editing",on);if(on)setSide(false);if(typeof TL!=="undefined")TL.onOpen(on);updEditCur()}
+  editMode=on;$("edit").classList.toggle("open",on);$("editBtn").classList.toggle("on",on);$("player").classList.toggle("editing",on);setSide(on);buildList();if(typeof TL!=="undefined")TL.onOpen(on);updEditCur()}
 $("editBtn").onclick=()=>setEdit(!editMode);$("editClose").onclick=()=>setEdit(false);
 $("eLm").onclick=()=>nudge(-0.05,false);$("eLp").onclick=()=>nudge(0.05,false);$("eAm").onclick=()=>nudge(-0.05,true);$("eAp").onclick=()=>nudge(0.05,true);$("eTap").onclick=()=>tapNext();
 let lastCur=-2;function updEditCur(){if(!editMode)return;const i=Math.max(0,curLine(inst.currentTime+0.3));lastCur=i;const l=lines[i];$("eCurTxt").textContent=l?`${i+1}. ${l.map(w=>w.w).join(" ")}  (${fmt(l[0].s)})`:"—"}

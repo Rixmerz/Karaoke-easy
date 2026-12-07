@@ -182,3 +182,6 @@ El modo fiesta y la segunda pantalla quedan **incluidos en la versión de Steam*
 ## 2.7.0
 - Grabación con cámara: botón "Cámara" en el reproductor (vista previa en espejo). Si está activa al grabar, se guarda un video .webm con la pista y la voz; en Grabaciones se reproduce como video.
 - Arreglo: guardar una grabación podía quedarse cargando para siempre. ffmpeg ahora corre sin stdin (`-nostdin` + DEVNULL) y con límite de tiempo; la interfaz corta a los 4 min y siempre cierra la pantalla de carga.
+
+## 2.7.1
+- Ajustar sincronía ahora permite editar la letra: al abrir "Ajustar" se muestra la lista de versos; doble clic (o ✎) cambia el texto, ＋ añade un verso debajo (o al final), ✕ lo borra. Las palabras nuevas reparten el tiempo del verso según su largo y luego se afinan con la línea de tiempo. Ctrl+Z deshace.
