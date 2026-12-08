@@ -1,0 +1,13 @@
+# Versión Windows 7 (experimental): Python 3.8 es el último que corre en Windows 7.
+# Mismas librerías que requirements.txt, en sus últimas versiones compatibles con Python 3.8.
+demucs==4.0.1
+faster-whisper==1.1.0
+ctranslate2==4.5.0
+tokenizers==0.20.3
+librosa==0.11.0
+soundfile>=0.12.1
+numpy==1.24.4
+Pillow==10.4.0
+imageio-ffmpeg==0.5.1
+torchaudio==2.4.1
+yt-dlp==2024.10.22

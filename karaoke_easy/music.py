@@ -1,4 +1,5 @@
 """Detección de tonalidad y transposición (notación americana)."""
+from __future__ import annotations
 import numpy as np
 
 NOTES_SHARP = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"]

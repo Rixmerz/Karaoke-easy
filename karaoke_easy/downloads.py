@@ -1,4 +1,5 @@
 """Descargas en segundo plano con progreso: actualizaciones y componentes (instalador ligero)."""
+from __future__ import annotations
 import json
 import re
 import shutil

@@ -3,15 +3,27 @@
   #define AppVersion "1.0.0"
 #endif
 
+#ifdef LEGACY
+  ; Versión Windows 7 (experimental): motor Python 3.8, la interfaz se abre en Chrome/Firefox
+  #define AppName "Karaoke Easy (Windows 7)"
+#endif
+
 [Setup]
+#ifdef LEGACY
+AppId={{6F1B7E2A-4C1D-4E7B-9A55-3B1C2D7E8F97}
+MinVersion=6.1sp1
+#else
 AppId={{6F1B7E2A-4C1D-4E7B-9A55-3B1C2D7E8F90}
+#endif
 AppName={#AppName}
 AppVersion={#AppVersion}
 AppPublisher=Karaoke Easy
-DefaultDirName={autopf}\Karaoke Easy
+DefaultDirName={autopf}\{#AppName}
 DefaultGroupName={#AppName}
 OutputDir=..\Output
-#ifdef LIGHT
+#ifdef LEGACY
+OutputBaseFilename=KaraokeEasy-Win7-Setup-{#AppVersion}
+#elif defined(LIGHT)
 OutputBaseFilename=KaraokeEasy-Setup-Ligero-{#AppVersion}
 #else
 OutputBaseFilename=KaraokeEasy-Setup-{#AppVersion}
@@ -24,7 +36,11 @@ ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 WizardStyle=modern
 LicenseFile=EULA.txt
+#ifdef LEGACY
+UninstallDisplayIcon={app}\engine\KaraokeEngine.exe
+#else
 UninstallDisplayIcon={app}\KaraokeEasy.exe
+#endif
 SetupIconFile=..\src-tauri\icons\icon.ico
 PrivilegesRequiredOverridesAllowed=dialog
 
@@ -34,12 +50,19 @@ Name: "english"; MessagesFile: "compiler:Default.isl"
 
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"
+#ifndef LEGACY
 Name: "gpu"; Description: "Aceleración NVIDIA: procesar canciones mucho más rápido (la app descarga ≈3,7 GB en segundo plano al abrirla)"; GroupDescription: "Tarjeta gráfica detectada:"; Check: HasNvidia
+#endif
 Name: "showdetails"; Description: "Mostrar detalles técnicos durante la instalación (archivos que se copian)"; GroupDescription: "Opciones avanzadas:"; Flags: unchecked
 
 [Files]
+#ifdef LEGACY
+Source: "..\dist\KaraokeEngine\*"; DestDir: "{app}\engine"; Flags: ignoreversion recursesubdirs createallsubdirs
+#else
 Source: "..\src-tauri\target\release\KaraokeEasy.exe"; DestDir: "{app}"; Flags: ignoreversion
-#ifdef LIGHT
+#endif
+#ifdef LEGACY
+#elif defined(LIGHT)
 Source: "..\dist\KaraokeEngine\*"; DestDir: "{app}\engine"; Excludes: "\_internal\models"; Flags: ignoreversion recursesubdirs createallsubdirs
 #else
 Source: "..\dist\KaraokeEngine\*"; DestDir: "{app}\engine"; Flags: ignoreversion recursesubdirs createallsubdirs
@@ -52,15 +75,20 @@ Type: files; Name: "{app}\engine\auto_gpu.flag"
 ; versiones 1.x: el motor estaba en la raíz de la app
 Type: filesandordirs; Name: "{app}\_internal"
 
+#ifdef LEGACY
+  #define MainExe "{app}\engine\KaraokeEngine.exe"
+#else
+  #define MainExe "{app}\KaraokeEasy.exe"
+#endif
 [Icons]
-Name: "{group}\{#AppName}"; Filename: "{app}\KaraokeEasy.exe"
+Name: "{group}\{#AppName}"; Filename: "{#MainExe}"
 Name: "{group}\{cm:UninstallProgram,{#AppName}}"; Filename: "{uninstallexe}"
-Name: "{autodesktop}\{#AppName}"; Filename: "{app}\KaraokeEasy.exe"; Tasks: desktopicon
+Name: "{autodesktop}\{#AppName}"; Filename: "{#MainExe}"; Tasks: desktopicon
 
 [Run]
-Filename: "{app}\KaraokeEasy.exe"; Description: "{cm:LaunchProgram,{#AppName}}"; Flags: nowait postinstall skipifsilent
+Filename: "{#MainExe}"; Description: "{cm:LaunchProgram,{#AppName}}"; Flags: nowait postinstall skipifsilent
 ; actualización automática desde la app (/RELAUNCH): volver a abrirla al terminar
-Filename: "{app}\KaraokeEasy.exe"; Flags: nowait; Check: ShouldRelaunch
+Filename: "{#MainExe}"; Flags: nowait; Check: ShouldRelaunch
 
 [Code]
 function ShouldRelaunch: Boolean;
@@ -106,9 +134,13 @@ begin
   begin
     // La app lee este archivo al abrirse y descarga el Motor GPU en segundo plano
     Flag := ExpandConstant('{app}\engine\auto_gpu.flag');
+#ifdef LEGACY
+    DeleteFile(Flag);
+#else
     if HasNvidia and WizardIsTaskSelected('gpu') then
       SaveStringToFile(Flag, '1', False)
     else
       DeleteFile(Flag);
+#endif
   end;
 end;

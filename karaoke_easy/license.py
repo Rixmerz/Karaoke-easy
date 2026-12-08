@@ -16,6 +16,7 @@ Toda la conversación con Lemon Squeezy está en `LemonSqueezy` (abajo): si su f
 cambia, solo hay que tocar esa clase. Todas las reglas de qué permite cada plan están en
 `FEATURES` / `allows()` / `max_queued_jobs()`.
 """
+from __future__ import annotations
 import base64
 import hashlib
 import hmac

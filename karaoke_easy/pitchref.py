@@ -1,4 +1,5 @@
 """Curva de notas de referencia (de la voz separada) para la puntuación de afinación."""
+from __future__ import annotations
 import json
 from pathlib import Path
 

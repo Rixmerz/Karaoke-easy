@@ -11,6 +11,7 @@ Se usa la GPU solo si se cumplen las tres condiciones:
   3. la autoprueba `KaraokeEngine-GPU.exe --gpu-selftest` dice que CUDA funciona.
 Si no, se usa el procesador y se recuerda el motivo (`status()["reason"]`). Ver docs/gpu.md.
 """
+from __future__ import annotations
 import json
 import os
 import re

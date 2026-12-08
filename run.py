@@ -1,3 +1,4 @@
+from __future__ import annotations
 import os
 import sys
 
@@ -15,7 +16,8 @@ def selftest(path):
         print("Modelos incluidos:", paths.bundled_whisper_models(), "en", paths.MODELS_DIR)
         from karaoke_easy.downloader import deno_path
         print("Deno (para YouTube):", deno_path())
-        assert deno_path(), "falta Deno en el paquete"
+        from karaoke_easy.edition import is_legacy
+        assert deno_path() or is_legacy(), "falta Deno en el paquete"
         b = KaraokeBuilder(Options(path, os.environ.get("KARAOKE_OUT", "."), semitones=-2, whisper_model="small", width=640, height=360,
                                    lyrics_text=os.environ.get("KARAOKE_LYRICS") or None),
                            log=lambda m: print(m, flush=True))
@@ -64,6 +66,12 @@ if __name__ == "__main__":
         sys.stdout.flush()
         sys.stderr.flush()
         os._exit(0)  # salir aunque alguna librería deje hilos abiertos
+    if "--browser" in sys.argv or (getattr(sys, "frozen", False) and len(sys.argv) == 1
+                                   and os.path.exists(os.path.join(os.path.dirname(sys.executable), "_internal", "LEGACY"))):
+        from karaoke_easy.browser_main import main as browser_main  # versión Windows 7
+
+        browser_main(sys.argv[1:])
+        sys.exit(0)
     if "--serve" in sys.argv:
         from karaoke_easy.engine import main as engine_main
 

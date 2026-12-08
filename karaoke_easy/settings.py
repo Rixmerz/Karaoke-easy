@@ -1,4 +1,5 @@
 """Ajustes del usuario (se guardan en %LOCALAPPDATA%\\KaraokeEasy\\ajustes.json)."""
+from __future__ import annotations
 import json
 from pathlib import Path
 

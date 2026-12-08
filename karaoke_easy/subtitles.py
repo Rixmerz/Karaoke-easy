@@ -1,4 +1,5 @@
 """Genera subtítulos ASS con efecto karaoke (\\kf)."""
+from __future__ import annotations
 from dataclasses import dataclass
 
 

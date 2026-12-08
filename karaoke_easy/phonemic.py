@@ -12,6 +12,7 @@ Seguridad:
 - HTTPS con un certificado autofirmado creado en el primer uso (RSA 2048, solo biblioteca
   estándar): los navegadores móviles exigen un contexto seguro para usar el micrófono.
 """
+from __future__ import annotations
 import base64
 import datetime
 import hashlib

@@ -1,4 +1,5 @@
 """Descarga desde un enlace (YouTube y otros sitios que soporta yt-dlp)."""
+from __future__ import annotations
 import glob
 import os
 import re

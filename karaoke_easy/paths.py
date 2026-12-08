@@ -1,4 +1,5 @@
 """Rutas de los modelos incluidos en el programa (funciona en desarrollo y en el .exe)."""
+from __future__ import annotations
 import os
 import sys
 from pathlib import Path

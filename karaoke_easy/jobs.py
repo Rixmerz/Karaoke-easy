@@ -1,5 +1,6 @@
 """Cola de trabajos del motor: cada canción se procesa en un proceso aparte
 (cancelar = terminarlo al instante; un fallo no tumba la aplicación)."""
+from __future__ import annotations
 import threading
 import time
 import traceback

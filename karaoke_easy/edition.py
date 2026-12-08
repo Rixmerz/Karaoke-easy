@@ -9,6 +9,7 @@ Diferencias de la edición Steam:
   * la licencia personal la da Steam (estado "steam"); solo Eventos usa clave de Lemon Squeezy;
   * sin actualizador propio: las actualizaciones las entrega Steam.
 """
+from __future__ import annotations
 import os
 from pathlib import Path
 
@@ -35,11 +36,20 @@ def is_steam() -> bool:
     return current() == STEAM
 
 
+def is_legacy() -> bool:
+    """Versión para Windows 7 (se abre en el navegador). El CI deja un archivo LEGACY en el paquete."""
+    from . import paths
+    if os.environ.get("KARAOKE_LEGACY") == "1":
+        return True
+    return any((c / "LEGACY").exists() for c in (paths.app_dir(), Path(__file__).resolve().parent.parent))
+
+
 def features() -> dict:
     """Lo que la interfaz necesita saber de la edición."""
-    steam = is_steam()
-    return {"edition": current(), "url_downloads": not steam, "updater": not steam,
-            "license_ui": not steam}
+    steam, legacy = is_steam(), is_legacy()
+    # la versión Windows 7 no se autoactualiza: los instaladores normales no corren allí
+    return {"edition": current(), "url_downloads": not steam, "updater": not steam and not legacy,
+            "license_ui": not steam, "legacy": legacy}
 
 
 def is_url(x) -> bool:

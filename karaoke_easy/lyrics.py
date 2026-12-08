@@ -4,6 +4,7 @@ Whisper da buenos *tiempos* pero a veces mal el *texto*. Aquí se toma el texto 
 (de LRCLIB o pegado por el usuario) y se le asignan los tiempos de las palabras de Whisper
 mediante alineación de secuencias; las palabras no reconocidas se interpolan.
 """
+from __future__ import annotations
 import difflib
 import json
 import re

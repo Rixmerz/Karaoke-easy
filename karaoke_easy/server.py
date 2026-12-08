@@ -1,4 +1,5 @@
 """Servidor HTTP local (solo 127.0.0.1) que alimenta al reproductor propio."""
+from __future__ import annotations
 import json
 import mimetypes
 import os
@@ -512,6 +513,13 @@ def make_handler(songs: Songs, run_ffmpeg, token=None, jobs=None, lic=None, pitc
                         return None
                 library.save_recording_meta(out, _t.strftime("%Y-%m-%dT%H:%M:%S", now), num("dur"), num("score"), video)
                 return self._json({"ok": True, "file": str(out), "name": out.name, "folder": str(rec_dir), "video": video})
+            if parts == ["api", "native"]:  # versión Windows 7 (navegador): diálogos y abrir carpetas
+                if NATIVE is None:
+                    return self._json({"error": "no disponible"}, 404)
+                try:
+                    return self._json({"result": NATIVE(self._body())})
+                except Exception as e:
+                    return self._json({"error": str(e)}, 500)
             if parts == ["api", "recording", "delete"]:
                 b = self._body()
                 folder = songs.folder(b.get("id", ""))
@@ -576,6 +584,9 @@ def make_handler(songs: Songs, run_ffmpeg, token=None, jobs=None, lic=None, pitc
             self.send_error(404)
 
     return H
+
+
+NATIVE = None  # lo fija browser_main: función(dict) -> resultado
 
 
 def start(extra_dirs=(), run_ffmpeg=None, port=0, token=None, jobs=None, lic=None):

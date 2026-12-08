@@ -6,6 +6,7 @@ Cada canción procesada deja en <salida>/<nombre>_karaoke/reproductor/:
   voz.m4a        voz separada (tono original)
   inst_+2.m4a…   versiones transpuestas, generadas bajo demanda desde el reproductor
 """
+from __future__ import annotations
 import hashlib
 import json
 import re

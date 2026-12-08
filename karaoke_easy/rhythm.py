@@ -1,4 +1,5 @@
 """Pulso y compás: para que la cuenta atrás y las palabras 'cuadren' con los tiempos fuertes."""
+from __future__ import annotations
 from dataclasses import dataclass
 
 import numpy as np

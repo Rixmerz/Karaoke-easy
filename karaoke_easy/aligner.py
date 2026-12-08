@@ -4,6 +4,7 @@ Dado el texto conocido de cada verso y una ventana aproximada de tiempo, calcula
 de cada palabra sobre la pista de voz separada (CTC + Viterbi). Es la técnica usada para
 sincronizar letras de karaoke; Whisper solo se usa para estimar las ventanas.
 """
+from __future__ import annotations
 import re
 import unicodedata
 
@@ -32,7 +33,7 @@ def load_model(device="cpu"):
 
             model = wav2vec2_model(**MMS_FA._params)
             state = torch.load(model_file(), map_location="cpu")
-            model.load_state_dict({k.removeprefix("model."): v.float() for k, v in state.items()})
+            model.load_state_dict({(k[6:] if k.startswith("model.") else k): v.float() for k, v in state.items()})
         else:  # desarrollo: descarga normal
             model = MMS_FA.get_model(with_star=False).model
         _MODEL = (model.to(device).eval(), MMS_FA.get_dict(star=None), device)

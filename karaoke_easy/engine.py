@@ -4,6 +4,7 @@ Arranca el servidor local con un token aleatorio y escribe en stdout:
     ENGINE_READY <puerto> <token>
 Termina solo cuando la app se cierra (su stdin se cierra).
 """
+from __future__ import annotations
 import os
 import secrets
 import sys

@@ -185,3 +185,11 @@ El modo fiesta y la segunda pantalla quedan **incluidos en la versión de Steam*
 
 ## 2.7.1
 - Ajustar sincronía ahora permite editar la letra: al abrir "Ajustar" se muestra la lista de versos; doble clic (o ✎) cambia el texto, ＋ añade un verso debajo (o al final), ✕ lo borra. Las palabras nuevas reparten el tiempo del verso según su largo y luego se afinan con la línea de tiempo. Ctrl+Z deshace.
+
+## 2.8.0 — Versión Windows 7 (experimental)
+- Nuevo instalador `KaraokeEasy-Win7-Setup-<versión>.exe` (solo 64 bits; en 32 bits es imposible: los modelos no existen para 32 bits y no caben en 4 GB).
+- Motor con Python 3.8 (último que corre en Windows 7) y librerías fijadas en `requirements-win7.txt` (torch 2.4.1, faster-whisper 1.1.0, yt-dlp 2024.10.22).
+- Sin Tauri (WebView2 no existe en Windows 7): `run.py --browser` / `karaoke_easy/browser_main.py` arranca el motor, abre la interfaz en Chrome/Firefox (`--app=` en Chrome) y muestra una ventanita Tk para reabrirla o cerrar. `ui/native.js` imita los diálogos de archivo y abrir carpeta de Tauri vía `POST api/native`, que ejecuta Tk en el hilo principal.
+- Sin Deno: YouTube puede no funcionar. Sin actualización automática (`edition.is_legacy()` → `updater: false`), porque el instalador normal no corre allí.
+- Código compatible con Python 3.8: `from __future__ import annotations` en todos los módulos; sin `str.removeprefix`.
+- No probado en un Windows 7 real: el CI lo prueba en Windows Server con Python 3.8.

@@ -1,6 +1,6 @@
 /* Karaoke Easy — interfaz (Tauri o navegador). */
 const $ = id => document.getElementById(id);
-const T = window.__TAURI__ || null;           // APIs nativas cuando corre dentro de Tauri
+const T = window.__TAURI__ || window.__KE_NATIVE__ || null;  // APIs nativas: Tauri, o el puente de la versión Windows 7 (navegador)
 const API = { base: "", token: "" };
 const fmt = s => { s = Math.max(0, s | 0); return (s / 60 | 0) + ":" + String(s % 60).padStart(2, "0"); };
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
@@ -530,8 +530,9 @@ let BUNDLED = true;
 // Comprobación automática: como máximo una vez al día. "Omitir" silencia esa versión hasta la siguiente.
 const lsGet = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
 const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
+let NO_UPDATER = false;
 async function checkUpdate(manual) {
-  if (STEAM) return;  // Steam entrega las actualizaciones
+  if (STEAM || NO_UPDATER) return;  // Steam entrega las actualizaciones
   if (!manual && Date.now() - (+lsGet("ke_upd_checked") || 0) < 86400000) {
     const v = lsGet("ke_upd_pending");
     if (v && newer(v, VERSION) && v !== lsGet("ke_upd_skip")) showUpdateBox(null, v);
@@ -695,7 +696,8 @@ async function e2eSelftest(url) {
 // ---------------- edición (direct / steam) ----------------
 let STEAM = false;
 function applyEdition(vi) {
-  STEAM = vi?.edition === "steam";
+  STEAM = vi?.edition === "steam"; NO_UPDATER = vi?.updater === false;
+  if (vi?.legacy) { const b = $("sUpd"); if (b) b.hidden = true; }
   if (!STEAM) return;
   for (const id of ["linksOr", "linksRow", "addLinks", "updateBox", "sUpd", "licBadge"]) { const el = $(id); if (el) el.hidden = true; }
   $("updateBox").style.display = "none";

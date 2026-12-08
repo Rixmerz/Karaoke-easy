@@ -4,6 +4,7 @@ Basado en el algoritmo de referencia de Nayuki (dominio público en espíritu, r
 Alcanza para una URL corta como https://192.168.1.23:47823/m?c=ABC234 (versión 3–4).
 """
 
+from __future__ import annotations
 _ECC_M = [None, 10, 16, 26, 18, 24, 16, 18, 22, 22, 26]   # códigos de corrección por bloque
 _BLK_M = [None, 1, 1, 1, 2, 2, 4, 4, 4, 5, 5]              # número de bloques
 

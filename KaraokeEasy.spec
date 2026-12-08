@@ -10,9 +10,14 @@ datas, binaries, hidden = ([("VERSION", ".")] if GPU else [("models", "models"),
 STEAM = os.path.exists("EDITION") and open("EDITION").read().strip().lower() == "steam"
 if os.path.exists("EDITION"):
     datas.append(("EDITION", "."))
+# Versión Windows 7 (KARAOKE_LEGACY=1): se abre en el navegador; Deno no corre en Windows 7.
+LEGACY = os.environ.get("KARAOKE_LEGACY") == "1"
+if LEGACY:
+    open("LEGACY", "w").write("1")
+    datas.append(("LEGACY", "."))
 pkgs = (["torch"] if GPU else []) + ["demucs", "faster_whisper", "ctranslate2", "imageio_ffmpeg", "soxr", "onnxruntime", "julius", "openunmix", "torchaudio"]
 if not STEAM:  # la versión Steam no descarga enlaces: sin yt-dlp ni Deno (el Motor GPU sí los lleva: el trabajo descarga el enlace)
-    pkgs += ["yt_dlp", "yt_dlp_ejs", "deno"]
+    pkgs += ["yt_dlp"] + ([] if LEGACY else ["yt_dlp_ejs", "deno"])
 for pkg in pkgs:
     try:
         d, b, h = collect_all(pkg)
@@ -22,7 +27,7 @@ for pkg in pkgs:
 datas += collect_data_files("librosa") + collect_data_files("lazy_loader")
 # Deno (motor JavaScript que yt-dlp necesita para YouTube): el paquete pip lo deja como ejecutable
 # en Scripts/, fuera del paquete, así que se añade explícitamente.
-if not STEAM:
+if not STEAM and not LEGACY:
     import deno as _deno
     binaries += [(_deno.find_deno_bin(), "deno")]
 hidden += ["sklearn.utils._typedefs", "sklearn.neighbors._partition_nodes", "scipy.special.cython_special"]
