@@ -67,7 +67,7 @@ if __name__ == "__main__":
         sys.stderr.flush()
         os._exit(0)  # salir aunque alguna librería deje hilos abiertos
     if "--browser" in sys.argv or (getattr(sys, "frozen", False) and len(sys.argv) == 1
-                                   and os.path.exists(os.path.join(os.path.dirname(sys.executable), "_internal", "LEGACY"))):
+                                   and not os.environ.get("KARAOKE_SELFTEST") and os.path.exists(os.path.join(os.path.dirname(sys.executable), "_internal", "LEGACY"))):
         from karaoke_easy.browser_main import main as browser_main  # versión Windows 7
 
         browser_main(sys.argv[1:])

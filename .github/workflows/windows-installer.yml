@@ -265,8 +265,10 @@ jobs:
           $tts.SetOutputToWaveFile("$PWD\voz.wav"); $tts.Speak("Hello my friend. The sun is shining on the river."); $tts.Dispose()
           New-Item -ItemType Directory salida | Out-Null
           $env:KARAOKE_SELFTEST = "$PWD\voz.wav"; $env:KARAOKE_OUT = "salida"
-          $p = Start-Process dist\KaraokeEngine\KaraokeEngine.exe -Wait -PassThru -NoNewWindow
-          Get-Content selftest.log
+          $p = Start-Process dist\KaraokeEngine\KaraokeEngine.exe -PassThru -NoNewWindow
+          $ok = $p.WaitForExit(1200000)
+          Get-Content selftest.log -ErrorAction SilentlyContinue
+          if (-not $ok) { Stop-Process $p.Id -Force; throw "el motor Windows 7 no terminó en 20 min" }
           if ($p.ExitCode -ne 0) { throw "el motor Windows 7 no procesó la canción" }
           Remove-Item Env:KARAOKE_SELFTEST
           $env:KARAOKE_UI_SELFTEST = "1"; $env:BROWSER = "none"

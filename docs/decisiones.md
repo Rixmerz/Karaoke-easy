@@ -193,3 +193,6 @@ El modo fiesta y la segunda pantalla quedan **incluidos en la versión de Steam*
 - Sin Deno: YouTube puede no funcionar. Sin actualización automática (`edition.is_legacy()` → `updater: false`), porque el instalador normal no corre allí.
 - Código compatible con Python 3.8: `from __future__ import annotations` en todos los módulos; sin `str.removeprefix`.
 - No probado en un Windows 7 real: el CI lo prueba en Windows Server con Python 3.8.
+
+## 2.8.1
+- Win7: el motor empaquetado abría el modo navegador también en la autoprueba del CI (que quedaba esperando). Ahora la autoprueba tiene prioridad y límite de 20 min.
