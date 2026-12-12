@@ -14,6 +14,7 @@
       <button data-view="library" class="on"><span class="ico"><i data-icon="library"></i></span><span class="lbl">Biblioteca</span></button>
       <button data-view="new"><span class="ico"><i data-icon="plus"></i></span><span class="lbl">Nueva canción</span></button>
       <button data-view="warmup"><span class="ico"><i data-icon="music"></i></span><span class="lbl">Calentamiento</span></button>
+      <button data-view="tuner"><span class="ico"><i data-icon="target"></i></span><span class="lbl">Afinación</span></button>
       <button data-view="recs"><span class="ico"><i data-icon="circle-dot"></i></span><span class="lbl">Grabaciones</span><span class="badge" id="recsBadge" hidden>0</span></button>
       <button data-view="jobs"><span class="ico"><i data-icon="loader-circle"></i></span><span class="lbl">En proceso</span><span class="badge" id="jobsBadge" hidden>0</span></button>
       <button data-view="settings"><span class="ico"><i data-icon="settings"></i></span><span class="lbl">Ajustes</span></button>
@@ -127,6 +128,45 @@
           <div class="wu-ctl"><button class="btn pri" id="wuStart"><i data-icon="play"></i> Empezar</button>
             <button class="btn" id="wuMic"><i data-icon="mic"></i> Ver mi afinación</button><span class="sub" id="wuStatus"></span>
             <span class="wu-cred">Piano: Salamander Grand Piano · Alexander Holm · CC BY 3.0</span></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- AFINACIÓN -->
+    <section class="view" id="v-tuner">
+      <div class="head"><div class="grow"><h1>Afinación</h1><p class="sub">Toca una nota, cántala y mantenla afinada. El afinador te dice si subir o bajar.</p></div>
+        <button class="btn" id="tuMic"><i data-icon="mic" data-size="15"></i> Activar micrófono</button></div>
+      <div class="wu">
+        <div class="wu-list" id="tuModes"></div>
+        <div class="wu-main">
+          <p class="wu-desc" id="tuDesc"></p>
+          <div class="wu-opts">
+            <label>Precisión <select id="tuTol"><option value="easy">Fácil ±35 ¢</option><option value="mid">Medio ±20 ¢</option><option value="pro">Pro ±10 ¢</option></select></label>
+            <label>Mantener <select id="tuHold"><option value="3">3 s</option><option value="4">4 s</option><option value="5">5 s</option><option value="8">8 s</option></select></label>
+            <label>La nota suena <select id="tuDur"><option value="hold">Mientras la mantengo</option><option value="3">3 s</option><option value="5">5 s</option><option value="10">10 s</option><option value="latch">Hasta detenerla (sustain)</option></select></label>
+            <label>Sonido <select id="tuSound"><option value="pad">Piano + sostenido</option><option value="piano">Piano</option><option value="sine">Tono puro</option></select></label>
+            <label title="Baja el volumen de la nota de referencia mientras cantas, para escucharte mejor"><input type="checkbox" id="tuDuck"> Bajar la referencia al cantar</label>
+            <label title="Si cantas la misma nota en otra octava, cuenta como afinada"><input type="checkbox" id="tuOctAny"> Cualquier octava</label>
+          </div>
+          <div class="tu-stage" id="tuStage">
+            <div class="tu-col">
+              <small>Nota objetivo</small><div class="tu-target" id="tuTarget">—</div><div class="sub" id="tuTargetHz"></div>
+              <div class="tu-ring" id="tuRing"><span id="tuHoldTxt"></span></div><div class="sub" id="tuProg"></div>
+            </div>
+            <div class="tu-col tu-gauge">
+              <div class="tu-arc" id="tuArc"><i class="tu-needle" id="tuNeedle"></i><span class="l">−50 ¢</span><span class="r">+50 ¢</span></div>
+              <div class="tu-msg" id="tuMsg"></div>
+              <div><small>Tú</small> <b class="tu-you" id="tuYou">—</b> <span class="sub" id="tuYouHz"></span></div>
+            </div>
+            <canvas class="tu-trace" id="tuTrace"></canvas>
+          </div>
+          <div class="wu-ctl">
+            <button class="btn pri" id="tuStart"></button><button class="btn" id="tuNext" hidden>Siguiente paso</button><button class="btn" id="tuSkip" hidden>Saltar nota</button>
+            <button class="btn" id="tuReplay"><i data-icon="play" data-size="15"></i> Repetir nota</button><button class="btn" id="tuStop"><i data-icon="square" data-size="15"></i> Silenciar</button>
+            <span class="tu-oct"><button class="btn sm" id="tuOctDn">◀</button><span id="tuOctV"></span><button class="btn sm" id="tuOctUp">▶</button></span>
+          </div>
+          <div class="tu-keys" id="tuKeys"></div>
+          <div class="tu-foot"><span class="sub">Teclas del PC: A W S E D F T G Y H U J K O L P · Espacio repite/silencia</span><span class="tu-stats" id="tuStats" title="Notas que has afinado (más color = más veces)"></span></div>
         </div>
       </div>
     </section>
@@ -278,5 +318,6 @@
 <script src="player.js"></script>
 <script src="editor.js"></script>
 <script src="warmup.js"></script>
+<script src="tuner.js"></script>
 </body>
 </html>

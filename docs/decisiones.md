@@ -196,3 +196,8 @@ El modo fiesta y la segunda pantalla quedan **incluidos en la versión de Steam*
 
 ## 2.8.1
 - Win7: el motor empaquetado abría el modo navegador también en la autoprueba del CI (que quedaba esperando). Ahora la autoprueba tiene prioridad y límite de 20 min.
+
+## 2.9.0 — Afinación
+- Nueva sección "Afinación" (`ui/tuner.js`): piano de 2 octavas (ratón, táctil o teclado del PC A-W-S-E-D…), con el piano Salamander más una capa sostenida para que la nota de referencia dure lo que se quiera ("mientras la mantengo", 3/5/10 s o sustain hasta detenerla). Sonidos: piano + sostenido, piano, tono puro.
+- Afinador con aguja en cents, mensaje "Sube / Baja / ¡Afinado!", gráfico de los últimos 6 s de tu voz frente a la nota y anillo de progreso: hay que mantenerla dentro de la tolerancia (±35/20/10 ¢) 3-8 s para el ✓. Opción "cualquier octava" y bajar la referencia al cantar.
+- Modos: Nota libre, Reto de notas (10 notas en tu rango, puntos, estrellas y récord), Intervalos (cantar la 3ª/5ª/octava sobre una base sin oírla) y Mi rango vocal (detecta tu nota más grave y aguda; los retos lo usan). Mapa de notas afinadas guardado en el equipo.

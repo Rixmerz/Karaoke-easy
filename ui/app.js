@@ -53,6 +53,7 @@ function go(view) {
   if (view === "library") loadLibrary();
   if (view === "recs") loadRecs(); else REC_FOCUS = null;
   if (view === "warmup") WU.open(); else if (typeof WU !== "undefined") WU.stop();
+  if (view === "tuner") TU.open(); else if (typeof TU !== "undefined") TU.stop();
   if (view === "settings") { loadSettings(); refreshModels(); refreshLicense(); refreshGpu(); }
 }
 document.querySelectorAll("[data-view]").forEach(b => b.onclick = () => go(b.dataset.view));
