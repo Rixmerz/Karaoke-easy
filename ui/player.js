@@ -6,10 +6,52 @@ inst.preload=voz.preload="auto";inst.crossOrigin=voz.crossOrigin="anonymous";
 for(const a of [inst,voz]){a.preservesPitch=true;a.mozPreservesPitch=true;a.webkitPreservesPitch=true}
 const video=$("bgvideo");
 
+let gMicOut=null;
+// ---------- salidas de audio: canción y micrófono por separado ----------
+// La TV por HDMI suele añadir 100-300 ms de retraso (procesado de imagen): el micrófono se nota
+// "con eco". Solución: escuchar el micrófono por otra salida (parlantes del PC, audífonos, interfaz)
+// o no escucharlo en absoluto (si ya pasa por una mesa/parlante con micrófono).
+const OUT={song:"",mic:"same",micCtx:null,micDest:null,micEl:null,
+  load(){try{Object.assign(this,JSON.parse(localStorage.getItem("ke_out")||"{}"))}catch(e){}},
+  save(){try{localStorage.setItem("ke_out",JSON.stringify({song:this.song,mic:this.mic}))}catch(e){}},
+  async apply(){
+    if(!ctx)return;
+    if(ctx.setSinkId){try{await ctx.setSinkId(this.song||"")}catch(e){this.song="";toast("No se pudo usar esa salida para la canción","err")}}
+    // micrófono
+    try{gMicOut.disconnect()}catch(e){}
+    if(this.micCtx){try{this.micCtx.close()}catch(e){}this.micCtx=null}
+    if(this.micEl){this.micEl.pause();this.micEl.srcObject=null;this.micEl=null}
+    if(this.mic==="same"){gMicOut.connect(gMaster);return}
+    if(this.mic==="none")return;
+    if(!this.micDest)this.micDest=ctx.createMediaStreamDestination();
+    gMicOut.connect(this.micDest);
+    try{
+      const C=window.AudioContext||window.webkitAudioContext,mc=new C({latencyHint:0});
+      if(!mc.setSinkId)throw new Error("sin setSinkId");
+      await mc.setSinkId(this.mic);mc.createMediaStreamSource(this.micDest.stream).connect(mc.destination);this.micCtx=mc;mc.resume().catch(()=>{});
+    }catch(e){ // respaldo: elemento <audio> con setSinkId
+      const a=new Audio();a.srcObject=this.micDest.stream;
+      try{if(a.setSinkId)await a.setSinkId(this.mic);await a.play();this.micEl=a}catch(e2){toast("No se pudo usar esa salida para el micrófono","err");this.mic="same";gMicOut.disconnect();gMicOut.connect(gMaster)}}
+  }};
+OUT.load();
+async function outputsDialog(){
+  let devs=[];try{devs=(await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind==="audiooutput")}catch(e){}
+  const nolabel=devs.length&&devs.every(d=>!d.label);
+  const opt=(v,l,cur)=>`<option value="${esc(v)}" ${v===cur?"selected":""}>${esc(l)}</option>`;
+  const list=cur=>devs.filter(d=>d.deviceId&&d.deviceId!=="default"&&d.deviceId!=="communications").map((d,i)=>opt(d.deviceId,d.label||("Salida "+(i+1)),cur)).join("");
+  modal("Salidas de audio",`<p class="sub">Si la canción sale por la TV (HDMI) y oyes tu voz atrasada, envía el micrófono a otra salida: los parlantes del PC, audífonos o una interfaz de audio.</p>
+    <label class="field-l">Canción<select class="field" id="outSong">${opt("","Predeterminada de Windows",OUT.song)}${list(OUT.song)}</select></label>
+    <label class="field-l">Micrófono (tu voz)<select class="field" id="outMic">${opt("same","La misma que la canción",OUT.mic)}${opt("none","No escucharlo (ya sale por una mesa o parlante)",OUT.mic)}${list(OUT.mic)}</select></label>
+    ${nolabel?`<p class="sub">Activa el micrófono una vez para ver los nombres de las salidas.</p>`:""}
+    <p class="sub">El retraso del HDMI lo pone la TV: ponla en <b>modo Juego</b> para reducirlo.</p>`,[
+    {label:"Cancelar"},{label:"Aplicar",primary:true,onclick:async()=>{OUT.song=$("outSong").value;OUT.mic=$("outMic").value;OUT.save();setupAudio();await OUT.apply();toast("Salidas actualizadas","ok",1800)}}]);
+}
 function setupAudio(){
   if(ctx)return;
-  ctx=new (window.AudioContext||window.webkitAudioContext)();
+  ctx=new (window.AudioContext||window.webkitAudioContext)({latencyHint:"interactive"});
   gMaster=ctx.createGain();gMaster.connect(ctx.destination);
+  gMicOut=ctx.createGain();gMicOut.connect(gMaster); // bus del micrófono: puede ir a otra salida (OUT.apply)
+  OUT.apply();
   gInst=ctx.createGain();gVoz=ctx.createGain();
   ctx.createMediaElementSource(inst).connect(gInst).connect(gMaster);
   ctx.createMediaElementSource(voz).connect(gVoz).connect(gMaster);
@@ -77,7 +119,7 @@ function buildList(){const box=$("lineList");box.innerHTML="";lines.forEach((l,i
 
 // ---------- Transporte ----------
 function isPlaying(){return !inst.paused}
-async function play(){setupAudio();if(ctx.state==="suspended")await ctx.resume();
+async function play(){setupAudio();if(ctx.state==="suspended")await ctx.resume();OUT.micCtx?.resume().catch(()=>{});
   voz.currentTime=inst.currentTime;if(song?.has_video)video.currentTime=inst.currentTime;
   await Promise.all([inst.play(),voz.play(),song?.has_video?video.play().catch(()=>{}):null]);$("play").innerHTML=icon("pause",20)}
 function pause(){inst.pause();voz.pause();video.pause();$("play").innerHTML=icon("play",20)}
@@ -296,8 +338,8 @@ function buildChain(key,src){
   const gain=ctx.createGain(),dry=ctx.createGain(),wet=ctx.createGain();
   const conv=ctx.createConvolver();conv.buffer=IMPULSE||(IMPULSE=impulse());
   const delay=ctx.createDelay(1),fb=ctx.createGain();delay.delayTime.value=0.13;fb.gain.value=0.28;
-  src.connect(gain);gain.connect(dry).connect(gMaster);
-  gain.connect(conv).connect(wet);gain.connect(delay);delay.connect(fb).connect(delay);delay.connect(wet);wet.connect(gMaster);
+  src.connect(gain);gain.connect(dry).connect(gMicOut);
+  gain.connect(conv).connect(wet);gain.connect(delay);delay.connect(fb).connect(delay);delay.connect(wet);wet.connect(gMicOut);
   const hp=ctx.createBiquadFilter();hp.type="highpass";hp.frequency.value=90;const lp=ctx.createBiquadFilter();lp.type="lowpass";lp.frequency.value=1500;
   const an=ctx.createAnalyser();an.fftSize=2048;src.connect(hp).connect(lp).connect(an);
   const ch={key,src,gain,wet,an,buf:new Float32Array(2048),floor:0.004,hist:[]};MICS[key]=ch;
@@ -312,9 +354,9 @@ function updMicUI(){const on=!!MICS.local;$("micBtn").classList.toggle("on",on);
   const sel=$("micSel");if(sel){const keys=Object.keys(MICS);sel.hidden=keys.length<2;
     sel.innerHTML=keys.map(k=>`<option value="${k}" ${mic&&mic.key===k?"selected":""}>${esc(micLabel(k))}</option>`).join("")}}
 async function micOn(){
-  setupAudio();if(ctx.state==="suspended")await ctx.resume();
+  setupAudio();if(ctx.state==="suspended")await ctx.resume();OUT.micCtx?.resume().catch(()=>{});
   if(MICS.local){mic=MICS.local;return}
-  const stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
+  const stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false,latency:0}});
   const ch=buildChain("local",ctx.createMediaStreamSource(stream));ch.stream=stream;
   if(!mic||mic.key==="local"||!DUEL)mic=ch;updMicUI();
   toast("Micrófono activo. Usa audífonos para evitar acoples.","ok",3500);
@@ -326,6 +368,7 @@ try{const m=JSON.parse(localStorage.getItem("ke_mic")||"{}");if(m.vol)$("micVol"
 $("micVol").oninput=applyMic;$("micSens").oninput=applyMic;$("echo").oninput=applyMic;
 $("micBtn").onclick=async()=>{if(MICS.local)return micOff();try{await micOn()}catch(e){toast("No se pudo usar el micrófono: "+(e.message||e),"err",5000)}};
 $("micSel").onchange=e=>useMic(e.target.value);
+$("outBtn").onclick=outputsDialog;
 
 // ---------- teléfono como micrófono ----------
 // El motor abre un servidor HTTPS en la red local solo mientras esto está activo. Los teléfonos
