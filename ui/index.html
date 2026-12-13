@@ -217,7 +217,7 @@
   <div id="stage"><video id="bgvideo" muted playsinline preload="auto"></video></div>
   <div id="ptitle"><h1 id="t1"></h1><h2 id="t2"></h2></div>
   <canvas id="notes"></canvas>
-  <div id="scoreBox"><div class="sub">Puntuación</div><b id="scoreV">0</b><span id="scoreHint"></span></div>
+  <div id="scoreBox"><div class="sub">Puntuación</div><b id="scoreV">0</b><span id="scoreHint"></span><div id="duoScores"></div></div>
   <video id="camPrev" muted playsinline></video>
   <div id="recTag"><span class="recdot"></span> Grabando <span id="recTime">0:00</span></div>
   <div id="lyrics"><div id="wait"></div><div id="dots"></div><div class="line" id="L0"></div><div class="line next" id="L1"></div></div>
@@ -296,6 +296,7 @@
       <div class="grp" title="Tu micrófono por los parlantes, con eco (usa audífonos para evitar acoples)">
         <button class="pb" id="micBtn"><i data-icon="mic-off" data-size="15"></i> Micrófono</button>
         <button class="pb" id="phoneBtn" title="Usa tu teléfono como micrófono (por wifi)"><i data-icon="smartphone" data-size="15"></i> Teléfono</button>
+        <button class="pb" id="duoBtn" title="Modo dueto: varios micrófonos, cada uno con su entrada, su escucha y su color"><i data-icon="users" data-size="15"></i> Dueto</button>
         <button class="pb" id="outBtn" title="Elegir por dónde suena la canción y por dónde tu micrófono (evita el retraso de la TV por HDMI)"><i data-icon="volume-2" data-size="15"></i> Salidas</button>
         <select class="pb" id="micSel" hidden title="Qué micrófono se puntúa"></select>
         <label>Vol</label><input id="micVol" type="range" min="0" max="150" value="90" style="width:80px">

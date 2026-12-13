@@ -205,3 +205,8 @@ El modo fiesta y la segunda pantalla quedan **incluidos en la versión de Steam*
 ## 2.9.1 — Hotfix: micrófono atrasado por HDMI
 - Botón "Salidas" en el reproductor: la canción y el micrófono pueden ir a salidas distintas (p. ej. canción a la TV por HDMI, voz a los parlantes del PC o audífonos), o no escuchar el micrófono (si ya pasa por una mesa). El micrófono va por un bus propio (`gMicOut`); para otra salida se envía a un AudioContext aparte con `setSinkId` y latencia mínima (respaldo: `<audio>.setSinkId`). Se recuerda en el equipo.
 - AudioContext con `latencyHint: "interactive"` y micrófono con `latency: 0`. El retraso del HDMI lo añade la TV: se recomienda su modo Juego.
+
+## 2.10.0 — Modo dueto
+- Botón "Dueto" en el reproductor: de 2 a 6 cantantes, cada uno con nombre, color, entrada (cualquier micrófono del PC, interfaz de audio o teléfono conectado) y escucha propia (igual que los demás, no escucharse, o unos audífonos/salida concretos vía `setSinkId`).
+- Cada voz tiene su detección de tono, su línea en el visor de notas (color propio, ligeramente desplazada para no taparse) y su puntuación en vivo; al final, resultado por cantante y ganador.
+- Internamente cada cadena de micrófono tiene salida propia (`ch.out`) y la puntuación es por cadena (`ch.sc`, `ch.trail`); las salidas extra se comparten por dispositivo (`sinkNode`).

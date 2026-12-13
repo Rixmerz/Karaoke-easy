@@ -11,27 +11,28 @@ let gMicOut=null;
 // La TV por HDMI suele añadir 100-300 ms de retraso (procesado de imagen): el micrófono se nota
 // "con eco". Solución: escuchar el micrófono por otra salida (parlantes del PC, audífonos, interfaz)
 // o no escucharlo en absoluto (si ya pasa por una mesa/parlante con micrófono).
-const OUT={song:"",mic:"same",micCtx:null,micDest:null,micEl:null,
+// Una salida extra por dispositivo, compartida: el audio va a un MediaStreamDestination y un
+// AudioContext aparte (latencia mínima) lo reproduce en ese dispositivo con setSinkId.
+const SINKS={};
+async function sinkNode(dev){
+  if(SINKS[dev])return SINKS[dev].dest;
+  const dest=ctx.createMediaStreamDestination(),C=window.AudioContext||window.webkitAudioContext;
+  try{const mc=new C({latencyHint:0});if(!mc.setSinkId)throw 0;await mc.setSinkId(dev);mc.createMediaStreamSource(dest.stream).connect(mc.destination);mc.resume().catch(()=>{});SINKS[dev]={dest,mc}}
+  catch(e){try{const a=new Audio();a.srcObject=dest.stream;if(a.setSinkId)await a.setSinkId(dev);await a.play();SINKS[dev]={dest,el:a}}
+    catch(e2){toast("No se pudo usar esa salida de audio","err");return null}}
+  return dest}
+function resumeSinks(){for(const k in SINKS)SINKS[k].mc?.resume().catch(()=>{})}
+const OUT={song:"",mic:"same",
   load(){try{Object.assign(this,JSON.parse(localStorage.getItem("ke_out")||"{}"))}catch(e){}},
   save(){try{localStorage.setItem("ke_out",JSON.stringify({song:this.song,mic:this.mic}))}catch(e){}},
   async apply(){
     if(!ctx)return;
     if(ctx.setSinkId){try{await ctx.setSinkId(this.song||"")}catch(e){this.song="";toast("No se pudo usar esa salida para la canción","err")}}
-    // micrófono
+    // micrófono (bus común): misma salida, ninguna u otra salida
     try{gMicOut.disconnect()}catch(e){}
-    if(this.micCtx){try{this.micCtx.close()}catch(e){}this.micCtx=null}
-    if(this.micEl){this.micEl.pause();this.micEl.srcObject=null;this.micEl=null}
     if(this.mic==="same"){gMicOut.connect(gMaster);return}
     if(this.mic==="none")return;
-    if(!this.micDest)this.micDest=ctx.createMediaStreamDestination();
-    gMicOut.connect(this.micDest);
-    try{
-      const C=window.AudioContext||window.webkitAudioContext,mc=new C({latencyHint:0});
-      if(!mc.setSinkId)throw new Error("sin setSinkId");
-      await mc.setSinkId(this.mic);mc.createMediaStreamSource(this.micDest.stream).connect(mc.destination);this.micCtx=mc;mc.resume().catch(()=>{});
-    }catch(e){ // respaldo: elemento <audio> con setSinkId
-      const a=new Audio();a.srcObject=this.micDest.stream;
-      try{if(a.setSinkId)await a.setSinkId(this.mic);await a.play();this.micEl=a}catch(e2){toast("No se pudo usar esa salida para el micrófono","err");this.mic="same";gMicOut.disconnect();gMicOut.connect(gMaster)}}
+    const d=await sinkNode(this.mic);if(d)gMicOut.connect(d);else{this.mic="same";gMicOut.connect(gMaster)}
   }};
 OUT.load();
 async function outputsDialog(){
@@ -119,7 +120,7 @@ function buildList(){const box=$("lineList");box.innerHTML="";lines.forEach((l,i
 
 // ---------- Transporte ----------
 function isPlaying(){return !inst.paused}
-async function play(){setupAudio();if(ctx.state==="suspended")await ctx.resume();OUT.micCtx?.resume().catch(()=>{});
+async function play(){setupAudio();if(ctx.state==="suspended")await ctx.resume();resumeSinks();
   voz.currentTime=inst.currentTime;if(song?.has_video)video.currentTime=inst.currentTime;
   await Promise.all([inst.play(),voz.play(),song?.has_video?video.play().catch(()=>{}):null]);$("play").innerHTML=icon("pause",20)}
 function pause(){inst.pause();voz.pause();video.pause();$("play").innerHTML=icon("play",20)}
@@ -338,14 +339,18 @@ function buildChain(key,src){
   const gain=ctx.createGain(),dry=ctx.createGain(),wet=ctx.createGain();
   const conv=ctx.createConvolver();conv.buffer=IMPULSE||(IMPULSE=impulse());
   const delay=ctx.createDelay(1),fb=ctx.createGain();delay.delayTime.value=0.13;fb.gain.value=0.28;
-  src.connect(gain);gain.connect(dry).connect(gMicOut);
-  gain.connect(conv).connect(wet);gain.connect(delay);delay.connect(fb).connect(delay);delay.connect(wet);wet.connect(gMicOut);
+  const out=ctx.createGain();out.connect(gMicOut);
+  src.connect(gain);gain.connect(dry).connect(out);
+  gain.connect(conv).connect(wet);gain.connect(delay);delay.connect(fb).connect(delay);delay.connect(wet);wet.connect(out);
   const hp=ctx.createBiquadFilter();hp.type="highpass";hp.frequency.value=90;const lp=ctx.createBiquadFilter();lp.type="lowpass";lp.frequency.value=1500;
   const an=ctx.createAnalyser();an.fftSize=2048;src.connect(hp).connect(lp).connect(an);
-  const ch={key,src,gain,wet,an,buf:new Float32Array(2048),floor:0.004,hist:[]};MICS[key]=ch;
+  const ch={key,src,gain,wet,out,an,buf:new Float32Array(2048),floor:0.004,hist:[],trail:[],sc:{hit:0,tot:0},color:"#fff",name:""};MICS[key]=ch;
   if(recDest){gain.connect(recDest);ch.recConnected=true}
   applyMic();return ch}
-function dropChain(key){const ch=MICS[key];if(!ch)return;try{ch.src.disconnect();ch.gain.disconnect();ch.wet.disconnect()}catch(e){}delete MICS[key];
+async function setChainOut(ch,dev){try{ch.out.disconnect()}catch(e){}
+  if(!dev||dev==="same")ch.out.connect(gMicOut);else if(dev!=="none"){const d=await sinkNode(dev);ch.out.connect(d||gMicOut)}
+  if(recDest&&ch.recConnected)ch.gain.connect(recDest)}
+function dropChain(key){const ch=MICS[key];if(!ch)return;try{ch.src.disconnect();ch.gain.disconnect();ch.wet.disconnect();ch.out.disconnect()}catch(e){}delete MICS[key];
   if(mic===ch){mic=MICS.local||Object.values(MICS)[0]||null}updMicUI()}
 function useMic(key){if(MICS[key]){mic=MICS[key];mic.hist=[];updMicUI();return true}return false}
 function micLabel(key){if(key==="local")return "Micrófono del PC";const p=PH.phones.find(x=>"p"+x.slot===key);return p?p.name:"Teléfono "+key.slice(1)}
@@ -354,9 +359,10 @@ function updMicUI(){const on=!!MICS.local;$("micBtn").classList.toggle("on",on);
   const sel=$("micSel");if(sel){const keys=Object.keys(MICS);sel.hidden=keys.length<2;
     sel.innerHTML=keys.map(k=>`<option value="${k}" ${mic&&mic.key===k?"selected":""}>${esc(micLabel(k))}</option>`).join("")}}
 async function micOn(){
-  setupAudio();if(ctx.state==="suspended")await ctx.resume();OUT.micCtx?.resume().catch(()=>{});
+  setupAudio();if(ctx.state==="suspended")await ctx.resume();resumeSinks();
   if(MICS.local){mic=MICS.local;return}
   const stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false,latency:0}});
+  if(MICS.local){stream.getTracks().forEach(t=>t.stop());mic=MICS.local;return}
   const ch=buildChain("local",ctx.createMediaStreamSource(stream));ch.stream=stream;
   if(!mic||mic.key==="local"||!DUEL)mic=ch;updMicUI();
   toast("Micrófono activo. Usa audífonos para evitar acoples.","ok",3500);
@@ -369,6 +375,60 @@ $("micVol").oninput=applyMic;$("micSens").oninput=applyMic;$("echo").oninput=app
 $("micBtn").onclick=async()=>{if(MICS.local)return micOff();try{await micOn()}catch(e){toast("No se pudo usar el micrófono: "+(e.message||e),"err",5000)}};
 $("micSel").onchange=e=>useMic(e.target.value);
 $("outBtn").onclick=outputsDialog;
+// ---------- modo dueto: N cantantes, cada uno con su entrada, su salida y su color ----------
+const DUO_COLORS=["#3df5c2","#ff6bd6","#ffc94d","#7aa7ff","#ff8a5b","#b48cff"];
+const DUO={on:false,singers:[],
+  load(){try{this.singers=JSON.parse(localStorage.getItem("ke_duo")||"[]")}catch(e){}if(!this.singers.length)this.singers=[0,1].map(i=>this.blank(i))},
+  save(){try{localStorage.setItem("ke_duo",JSON.stringify(this.singers))}catch(e){}},
+  blank(i){return {name:"Cantante "+(i+1),input:"",out:"same"}},
+  key(i){const s=this.singers[i];return s.input.startsWith("p")?s.input:"s"+i},
+  chains(){return this.singers.map((s,i)=>MICS[this.key(i)]).filter(Boolean)},
+  async start(){
+    setupAudio();if(ctx.state==="suspended")await ctx.resume();this.stopStreams();
+    const used=new Set();let fails=[];
+    for(let i=0;i<this.singers.length;i++){const s=this.singers[i];let ch;
+      if(s.input.startsWith("p")){ch=MICS[s.input];if(!ch){fails.push(s.name+" (teléfono no conectado)");continue}}
+      else{const id=s.input.replace(/^dev:/,"");if(used.has(id||"default"))toast(`${s.name} usa el mismo micrófono que otro cantante`,"",4000);used.add(id||"default");
+        try{const st=await navigator.mediaDevices.getUserMedia({audio:{deviceId:id?{exact:id}:undefined,echoCancellation:false,noiseSuppression:false,autoGainControl:false,latency:0}});
+          ch=buildChain("s"+i,ctx.createMediaStreamSource(st));ch.stream=st}catch(e){fails.push(s.name);continue}}
+      ch.name=s.name;ch.color=DUO_COLORS[i%DUO_COLORS.length];await setChainOut(ch,s.out)}
+    if(fails.length)toast("No se pudo abrir: "+fails.join(", "),"err",6000);
+    this.on=this.chains().length>0;if(this.on&&!this.chains().includes(mic))mic=this.chains()[0];
+    $("duoBtn").classList.toggle("on",this.on);$("player").classList.toggle("duo",this.on);
+    if(this.on){if(!scoring)await setScoring(true);resetScore();toast(`Dueto activo: ${this.chains().length} cantantes`,"ok",2500)}
+  },
+  stopStreams(){for(const k of Object.keys(MICS))if(/^s\d+$/.test(k)){MICS[k].stream?.getTracks().forEach(t=>t.stop());dropChain(k)}
+    for(const k of Object.keys(MICS))if(k.startsWith("p"))setChainOut(MICS[k],"same")},
+  stop(){this.stopStreams();this.on=false;$("duoBtn").classList.remove("on");$("player").classList.remove("duo");$("duoScores").innerHTML="";
+    if(!mic||!MICS[mic.key])mic=MICS.local||Object.values(MICS)[0]||null;resetScore()}
+};
+DUO.load();
+async function duoDialog(){
+  let devs=[];const list=async()=>{try{return await navigator.mediaDevices.enumerateDevices()}catch(e){return []}};
+  devs=await list();
+  if(devs.length&&devs.every(d=>!d.label)){try{const st=await navigator.mediaDevices.getUserMedia({audio:true});st.getTracks().forEach(t=>t.stop());devs=await list()}catch(e){}}
+  const ins=devs.filter(d=>d.kind==="audioinput"&&d.deviceId!=="default"&&d.deviceId!=="communications");
+  const outs=devs.filter(d=>d.kind==="audiooutput"&&d.deviceId!=="default"&&d.deviceId!=="communications");
+  const o=(v,l,c)=>`<option value="${esc(v)}" ${v===c?"selected":""}>${esc(l)}</option>`;
+  const rows=()=>DUO.singers.map((s,i)=>`<div class="duo-row" style="--c:${DUO_COLORS[i%DUO_COLORS.length]}"><i class="dot"></i>
+      <input class="field" data-k="name" data-i="${i}" value="${esc(s.name)}" maxlength="20">
+      <label>Entrada<select class="field" data-k="input" data-i="${i}">${o("","Micrófono predeterminado",s.input)}${ins.map((d,j)=>o("dev:"+d.deviceId,d.label||"Micrófono "+(j+1),s.input)).join("")}${PH.phones.map(p=>o("p"+p.slot,"📱 "+p.name,s.input)).join("")}</select></label>
+      <label>Escucha<select class="field" data-k="out" data-i="${i}">${o("same","Igual que los demás micrófonos",s.out)}${o("none","No escucharse",s.out)}${outs.map((d,j)=>o(d.deviceId,"🎧 "+(d.label||"Salida "+(j+1)),s.out)).join("")}</select></label>
+      ${DUO.singers.length>2?`<button class="btn ghost sm" data-del="${i}" title="Quitar">✕</button>`:""}</div>`).join("");
+  modal("Modo dueto",`<p class="sub">Cada cantante con su micrófono (entrada) y, si quiere, sus propios audífonos (escucha). En la línea de notas cada voz se ve de su color y cada uno tiene su puntuación.</p>
+    <div id="duoRows">${rows()}</div>
+    <button class="btn sm" id="duoAdd" ${DUO.singers.length>=6?"disabled":""}>＋ Añadir cantante</button>
+    <p class="sub">Micrófonos USB, interfaces de audio con varias entradas o teléfonos (botón Teléfono) sirven como entradas distintas.</p>`,[
+    ...(DUO.on?[{label:"Desactivar dueto",onclick:()=>DUO.stop()}]:[{label:"Cancelar"}]),
+    {label:DUO.on?"Aplicar":"Activar dueto",primary:true,onclick:async()=>{DUO.save();await DUO.start()}}]);
+  const box=$("duoRows");
+  const bind=()=>{box.querySelectorAll("[data-k]").forEach(e=>e.onchange=e.oninput=()=>{DUO.singers[+e.dataset.i][e.dataset.k]=e.value});
+    box.querySelectorAll("[data-del]").forEach(b=>b.onclick=()=>{DUO.singers.splice(+b.dataset.del,1);box.innerHTML=rows();bind()})};
+  bind();
+  $("duoAdd").onclick=()=>{if(DUO.singers.length>=6)return;DUO.singers.push(DUO.blank(DUO.singers.length));box.innerHTML=rows();bind();$("duoAdd").disabled=DUO.singers.length>=6};
+}
+$("duoBtn").onclick=duoDialog;
+
 
 // ---------- teléfono como micrófono ----------
 // El motor abre un servidor HTTPS en la red local solo mientras esto está activo. Los teléfonos
@@ -434,28 +494,28 @@ window.KE_PHONE_STATS=()=>({active:PH.active,phones:PH.phones.length,frames:PH.s
 
 // ---------- detección de tono y puntuación ----------
 let view={mid:62,range:16,init:false},REF=null,scoring=false,score={hit:0,tot:0},trail=[];
-function detectPitch(){ // autocorrelación: devuelve nota MIDI (float) o null
-  if(!mic)return null;const b=mic.buf;mic.an.getFloatTimeDomainData(b);
+function detectPitch(ch=mic){ // autocorrelación: devuelve nota MIDI (float) o null
+  if(!ch)return null;const b=ch.buf;ch.an.getFloatTimeDomainData(b);
   let rms=0;for(let i=0;i<b.length;i++)rms+=b[i]*b[i];rms=Math.sqrt(rms/b.length);
   // filtro de ruido: aprende el nivel de fondo (baja rápido, sube despacio) y exige voz claramente por encima
-  mic.floor=rms<mic.floor?mic.floor*0.9+rms*0.1:mic.floor*0.998+rms*0.002;
-  const sens=+($("micSens")?.value??50),gate=Math.max(0.008,mic.floor*3)*(2-sens/100*1.5);
-  if(rms<gate){mic.hist=[];return null}
+  ch.floor=rms<ch.floor?ch.floor*0.9+rms*0.1:ch.floor*0.998+rms*0.002;
+  const sens=+($("micSens")?.value??50),gate=Math.max(0.008,ch.floor*3)*(2-sens/100*1.5);
+  if(rms<gate){ch.hist=[];return null}
   // McLeod (NSDF): autocorrelación normalizada; se toma el PRIMER pico fuerte (>=0.9 del máximo),
   // no el mayor, para no confundir la nota con su octava; interpolación parabólica para afinar.
   const sr=ctx.sampleRate,minL=Math.floor(sr/1000),maxL=Math.min(Math.floor(sr/70),b.length>>1),N=b.length;
-  const nsdf=mic.nsdf||(mic.nsdf=new Float32Array(maxL+2));
+  const nsdf=ch.nsdf||(ch.nsdf=new Float32Array(maxL+2));
   for(let L=minL;L<=maxL+1;L++){let c=0,m2=0;for(let i=0;i<N-L;i+=2){c+=b[i]*b[i+L];m2+=b[i]*b[i]+b[i+L]*b[i+L]}nsdf[L]=m2>0?2*c/m2:0}
   let peaks=[],L=minL;while(L<=maxL&&nsdf[L]>0)L++;
   for(;L<=maxL;L++){if(nsdf[L]>0&&nsdf[L]>=nsdf[L-1]&&nsdf[L]>nsdf[L+1])peaks.push(L)}
-  if(!peaks.length){mic.hist=[];return null}
-  const top=Math.max(...peaks.map(k=>nsdf[k]));if(top<0.6){mic.hist=[];return null}
+  if(!peaks.length){ch.hist=[];return null}
+  const top=Math.max(...peaks.map(k=>nsdf[k]));if(top<0.6){ch.hist=[];return null}
   let best=peaks.find(k=>nsdf[k]>=0.9*top);
   const y0=nsdf[best-1],y1=nsdf[best],y2=nsdf[best+1],den=y0-2*y1+y2;if(den)best+=0.5*(y0-y2)/den;
   const m=69+12*Math.log2(sr/best/440);
   // estabilidad: mediana de las 3 últimas lecturas; un pico aislado (ruido, golpe) no cuenta
-  mic.hist.push(m);if(mic.hist.length>3)mic.hist.shift();if(mic.hist.length<2)return null;
-  const h=mic.hist.slice().sort((a,b)=>a-b);return h[h.length>>1];
+  ch.hist.push(m);if(ch.hist.length>3)ch.hist.shift();if(ch.hist.length<2)return null;
+  const h=ch.hist.slice().sort((a,b)=>a-b);return h[h.length>>1];
 }
 function refAt(t){if(!REF)return null;const i=Math.round(t/REF.hop);const v=REF.midi[i];return v==null?null:v+pitch}
 // La referencia sale de la voz separada: trae respiraciones, coros y restos de instrumentos.
@@ -467,7 +527,8 @@ function cleanRef(r){const m=r.midi.slice(),n=m.length,fill=2,minRun=Math.round(
 async function loadRef(){REF=null;try{REF=cleanRef(await api("pitchref?id="+song.id))}catch(e){}}
 // Solo se puntúa donde hay letra (con margen): fuera de ella la "referencia" suele ser ruido de la separación.
 function inLyric(t){const i=curLine(t+0.3);if(i<0)return false;const l=lines[i];return t<=l[l.length-1].e+0.4}
-function resetScore(){score={hit:0,tot:0,last:null};trail=[];if(mic)mic.hist=[];view.init=false;$("scoreV").textContent="0"}
+function singersNow(){return DUO.on?DUO.chains():(mic?[mic]:[])}
+function resetScore(){score={hit:0,tot:0,last:null};trail=[];for(const ch of Object.values(MICS)){ch.hist=[];ch.trail=[];ch.sc={hit:0,tot:0}}view.init=false;$("scoreV").textContent="0";$("duoScores").innerHTML=""}
 async function setScoring(on){
   scoring=on;$("player").classList.toggle("scoring",scoring);$("scoreBtn").classList.toggle("on",scoring);
   if(scoring){if(!REF){loading(true,"Preparando la línea de notas…");await loadRef();loading(false)}resetScore();
@@ -478,23 +539,31 @@ $("scoreBtn").onclick=()=>setScoring(!scoring);
 const semiDist=(a,b)=>((a-b)%12+18)%12-6;
 function scoreFrame(t){
   if(!scoring||!isPlaying()||editMode){score.last=null;return}
-  const sung=detectPitch();
+  const list=singersNow();
   // tiempo real transcurrido (independiente de los FPS); un salto (seek, bucle A-B) no suma
   const dt=score.last==null?0:t-score.last;score.last=t;const w=dt>0&&dt<0.25?dt:0;
-  if(dt<-0.05||dt>0.5){trail=[];mic&&(mic.hist=[])}  // salto (seek, bucle A-B, repetir): la línea propia empieza limpia
-  if(sung!=null)trail.push([t,sung]);while(trail.length&&(trail[0][0]<t-4||trail[0][0]>t+0.5))trail.shift();
-  // el micrófono llega con retraso (~50-250 ms; el teléfono suma ~100 ms) y uno puede adelantarse un poco:
-  // se compara con la referencia más parecida en esa ventana
-  let d=null;const lag=mic&&mic.key!=="local"?0.45:0.3;
-  if(sung!=null)for(let k=-0.1;k<=lag;k+=0.05){const r=refAt(t-k);if(r!=null){const x=semiDist(sung,r);if(d==null||Math.abs(x)<Math.abs(d))d=x}}
-  if(refAt(t)!=null&&inLyric(t)&&w){
+  const jump=dt<-0.05||dt>0.5,rNow=refAt(t),counts=rNow!=null&&inLyric(t)&&w;
+  let hint="";
+  for(const ch of list){
+    const sung=detectPitch(ch);
+    if(jump){ch.trail=[];ch.hist=[]}  // salto (seek, bucle A-B, repetir): la línea propia empieza limpia
+    if(sung!=null)ch.trail.push([t,sung]);while(ch.trail.length&&(ch.trail[0][0]<t-4||ch.trail[0][0]>t+0.5))ch.trail.shift();
+    // el micrófono llega con retraso (~50-250 ms; el teléfono suma ~100 ms) y uno puede adelantarse un poco:
+    // se compara con la referencia más parecida en esa ventana
+    let d=null;const lag=ch.key.startsWith("p")?0.45:0.3;
+    if(sung!=null)for(let k=-0.1;k<=lag;k+=0.05){const r=refAt(t-k);if(r!=null){const x=semiDist(sung,r);if(d==null||Math.abs(x)<Math.abs(d))d=x}}
     // crédito gradual: hasta 0,6 semitonos = completo; desde 1,6 = nada
-    score.tot+=w;if(d!=null)score.hit+=w*Math.max(0,Math.min(1,(1.6-Math.abs(d))))}
+    if(counts){ch.sc.tot+=w;if(d!=null)ch.sc.hit+=w*Math.max(0,Math.min(1,(1.6-Math.abs(d))))}
+    ch.d=d;if(ch===list[0])hint=d==null||rNow==null?"":Math.abs(d)<=0.6?"¡afinado!":d>0?"un poco alto":"un poco bajo";
+  }
+  const p0=list[0];if(p0){score.hit=p0.sc.hit;score.tot=p0.sc.tot}
   const pct=score.tot?Math.round(score.hit/score.tot*100):0;$("scoreV").textContent=pct;
-  $("scoreHint").textContent=d==null||refAt(t)==null?"":Math.abs(d)<=0.6?"¡afinado!":d>0?"un poco alto":"un poco bajo";
-  drawNotes(t,sung);
+  if(DUO.on){$("scoreHint").textContent="";
+    $("duoScores").innerHTML=list.map(ch=>`<span style="--c:${ch.color}"><i></i>${esc(ch.name)} <b>${ch.sc.tot?Math.round(ch.sc.hit/ch.sc.tot*100):0}</b>${ch.d!=null&&rNow!=null&&Math.abs(ch.d)<=0.6?" ✓":""}</span>`).join("")}
+  else $("scoreHint").textContent=hint;
+  drawNotes(t,list);
 }
-function drawNotes(t,sung){
+function drawNotes(t,list){
   const c=$("notes"),W=c.clientWidth,H=c.clientHeight;if(c.width!==W*devicePixelRatio){c.width=W*devicePixelRatio;c.height=H*devicePixelRatio}
   const g=c.getContext("2d");g.setTransform(devicePixelRatio,0,0,devicePixelRatio,0,0);g.clearRect(0,0,W,H);
   const span=8,x=tt=>(tt-(t-span*0.35))/span*W;
@@ -510,13 +579,21 @@ function drawNotes(t,sung){
   g.fillStyle="#ffffff10";g.fillRect(0,0,W,H);
   g.fillStyle=getComputedStyle($("player")).getPropertyValue("--sung")||"#3df";g.globalAlpha=.55;
   if(REF)for(let k=-span*0.35;k<span*0.65;k+=REF.hop){const r=refAt(t+k);if(r!=null)g.fillRect(x(t+k),y(r)-4,W/span*REF.hop+1,8)}
-  g.globalAlpha=1;g.strokeStyle="#fff";g.lineWidth=2;g.beginPath();
-  // la voz cantada se dibuja en la octava más cercana a la referencia
-  let prevT=-9;for(const [tt,m] of trail){const r=refAt(tt)??mid;let mm=m;while(mm-r>6)mm-=12;while(r-mm>6)mm+=12;
-    if(tt-prevT>0.3)g.moveTo(x(tt),y(mm));else g.lineTo(x(tt),y(mm));prevT=tt}g.stroke();
+  g.globalAlpha=1;g.lineWidth=DUO.on?3:2;g.lineJoin=g.lineCap="round";
+  // cada voz con su color (dueto); se dibuja en la octava más cercana a la referencia
+  list.forEach((ch,ci)=>{const off=DUO.on?(ci-(list.length-1)/2)*4:0;g.strokeStyle=DUO.on?ch.color:"#fff";g.shadowColor=g.strokeStyle;g.shadowBlur=DUO.on?8:0;g.beginPath();
+    let prevT=-9;for(const [tt,m] of ch.trail){const r=refAt(tt)??mid;let mm=m;while(mm-r>6)mm-=12;while(r-mm>6)mm+=12;
+      if(tt-prevT>0.3)g.moveTo(x(tt),y(mm)+off);else g.lineTo(x(tt),y(mm)+off);prevT=tt}g.stroke()});
+  g.shadowBlur=0;
   g.fillStyle="#ffffff55";g.fillRect(x(t)-1,0,2,H);
 }
-function showResult(){if(!scoring||!score.tot)return false;const pct=Math.round(score.hit/score.tot*100);
+function showResult(){if(!scoring||!score.tot)return false;
+  if(DUO.on){const rows=DUO.chains().map(ch=>({n:ch.name,c:ch.color,p:ch.sc.tot?Math.round(ch.sc.hit/ch.sc.tot*100):0})).sort((a,b)=>b.p-a.p);
+    $("resScore").textContent=rows[0].p;
+    $("resMsg").innerHTML=(rows.length>1&&rows[0].p>rows[1].p?`¡Gana <b style="color:${rows[0].c}">${esc(rows[0].n)}</b>! `:rows.length>1?"¡Empate! ":"")+
+      rows.map(r=>`<span class="duo-res" style="--c:${r.c}"><i></i>${esc(r.n)} <b>${r.p}</b></span>`).join(" ");
+    $("result").classList.add("on");return true}
+  const pct=Math.round(score.hit/score.tot*100);
   $("resScore").textContent=pct;$("resMsg").textContent=pct>=85?"¡Increíble! Afinación de estudio 🎤":pct>=65?"¡Muy bien cantado!":pct>=40?"¡Bien! Sigue practicando":"¡A practicar un poco más!";
   $("result").classList.add("on");return true}
 $("resAgain").onclick=()=>{$("result").classList.remove("on");resetScore();seekTo(0);play()};
