@@ -190,3 +190,35 @@ def test_duel_logic_node():
     console.log("OK");"""
     out = subprocess.run(["node", "-e", js, str(ROOT / "ui" / "duel.js")], capture_output=True, text=True, timeout=30)
     assert out.stdout.strip() == "OK", out.stderr
+
+
+def test_phone_monitor_gets_song_and_reports_latency(hub, tmp_path):
+    """Modo audífonos: el teléfono recibe qué suena en el PC, descarga la pista y reporta su latencia."""
+    folder = tmp_path / "reproductor"
+    folder.mkdir()
+    (folder / "inst.m4a").write_bytes(b"x" * 5000)
+    hub.resolve = lambda sid: folder if sid == "abc" else None
+    info = hub.start(host="127.0.0.1", port=0)
+    base = f"https://127.0.0.1:{info['port']}"
+    assert _get(base + "/a?c=" + info["code"])[0] == 404  # aún no suena nada
+    got = []
+    hub.add_listener(got.append)
+    s, f, status = _ws_connect("127.0.0.1", info["port"], f"/ws?c={info['code']}&n=Ana")
+    assert json.loads(phonemic.ws_read(f)[1])["type"] == "hello"
+    hub.set_play({"type": "play", "id": "abc", "file": "inst.m4a", "t": 12.5, "playing": True, "rate": 1})
+    m = json.loads(phonemic.ws_read(f)[1])
+    assert m["type"] == "play" and m["t"] == 12.5 and m["file"] == "inst.m4a" and "path" not in m
+    req = urllib.request.Request(base + "/a?c=" + info["code"], headers={"Range": "bytes=100-199"})
+    with urllib.request.urlopen(req, context=_ctx(), timeout=5) as r:
+        assert r.status == 206 and len(r.read()) == 100
+    assert _get(base + "/a?c=WRONG1")[0] == 403
+    hub.set_play({"type": "play", "id": "abc", "file": "../../secret.txt", "t": 0, "playing": True})
+    assert hub.song_path() is None  # nombres fuera de la lista blanca: nada que servir
+    _send_masked(s, json.dumps({"lat": 1, "io": 60, "rtt": 30, "mon": True}).encode(), op=1)
+    for _ in range(50):
+        lat = [json.loads(x[2:]) for x in got if x[0] == 0x81 and b'"lat"' in x]
+        if lat:
+            break
+        time.sleep(0.05)
+    assert lat and lat[0]["io"] == 60 and lat[0]["slot"] == 1
+    s.close()

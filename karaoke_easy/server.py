@@ -216,47 +216,7 @@ def make_handler(songs: Songs, run_ffmpeg, token=None, jobs=None, lic=None, pitc
             self.wfile.write(b)
 
         def _file(self, path: Path):
-            if not path.is_file():
-                return self.send_error(404)
-            size = path.stat().st_size
-            ctype = mimetypes.guess_type(str(path))[0] or "application/octet-stream"
-            if path.suffix == ".m4a":
-                ctype = "audio/mp4"
-            rng = self.headers.get("Range")
-            start, end = 0, size - 1
-            if rng:
-                m = re.match(r"bytes=(\d*)-(\d*)", rng)
-                if m:
-                    if m.group(1):
-                        start = int(m.group(1))
-                        end = int(m.group(2)) if m.group(2) else size - 1
-                    else:  # sufijo: últimos N bytes
-                        start = max(0, size - int(m.group(2)))
-                end = min(end, size - 1)
-                if start > end:
-                    self.send_response(416)
-                    self.send_header("Content-Range", f"bytes */{size}")
-                    return self.end_headers()
-                self.send_response(206)
-                self.send_header("Content-Range", f"bytes {start}-{end}/{size}")
-            else:
-                self.send_response(200)
-            self.send_header("Content-Type", ctype)
-            self.send_header("Accept-Ranges", "bytes")
-            self.send_header("Content-Length", str(end - start + 1))
-            self.end_headers()
-            try:
-                with open(path, "rb") as f:
-                    f.seek(start)
-                    left = end - start + 1
-                    while left > 0:
-                        chunk = f.read(min(1 << 16, left))
-                        if not chunk:
-                            break
-                        self.wfile.write(chunk)
-                        left -= len(chunk)
-            except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
-                pass
+            return send_file(self, path)
 
         def do_GET(self):
             u = urllib.parse.urlparse(self.path)
@@ -268,7 +228,7 @@ def make_handler(songs: Songs, run_ffmpeg, token=None, jobs=None, lic=None, pitc
                 if parts[:2] == ["api", "phonemic"]:
                     from . import phonemic
                     if parts[2:] == ["ws"]:
-                        return phonemic.serve_local_ws(self)
+                        return phonemic.serve_local_ws(self, resolve=songs.folder)
                     return self._json(phonemic.HUB.info())
                 if parts[:2] == ["api", "jobs"] and jobs is not None:
                     return self._json(jobs.list())
@@ -584,6 +544,51 @@ def make_handler(songs: Songs, run_ffmpeg, token=None, jobs=None, lic=None, pitc
             self.send_error(404)
 
     return H
+
+
+def send_file(self, path: Path):
+    """Envía un archivo con soporte de Range (también lo usa el servidor de teléfonos)."""
+    if not path.is_file():
+        return self.send_error(404)
+    size = path.stat().st_size
+    ctype = mimetypes.guess_type(str(path))[0] or "application/octet-stream"
+    if path.suffix == ".m4a":
+        ctype = "audio/mp4"
+    rng = self.headers.get("Range")
+    start, end = 0, size - 1
+    if rng:
+        m = re.match(r"bytes=(\d*)-(\d*)", rng)
+        if m:
+            if m.group(1):
+                start = int(m.group(1))
+                end = int(m.group(2)) if m.group(2) else size - 1
+            else:  # sufijo: últimos N bytes
+                start = max(0, size - int(m.group(2)))
+        end = min(end, size - 1)
+        if start > end:
+            self.send_response(416)
+            self.send_header("Content-Range", f"bytes */{size}")
+            return self.end_headers()
+        self.send_response(206)
+        self.send_header("Content-Range", f"bytes {start}-{end}/{size}")
+    else:
+        self.send_response(200)
+    self.send_header("Content-Type", ctype)
+    self.send_header("Accept-Ranges", "bytes")
+    self.send_header("Content-Length", str(end - start + 1))
+    self.end_headers()
+    try:
+        with open(path, "rb") as f:
+            f.seek(start)
+            left = end - start + 1
+            while left > 0:
+                chunk = f.read(min(1 << 16, left))
+                if not chunk:
+                    break
+                self.wfile.write(chunk)
+                left -= len(chunk)
+    except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
+        pass
 
 
 NATIVE = None  # lo fija browser_main: función(dict) -> resultado

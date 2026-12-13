@@ -18,6 +18,7 @@ import datetime
 import hashlib
 import hmac
 import json
+import re
 import secrets
 import socket
 import ssl
@@ -258,6 +259,9 @@ class Hub:
         self.port = None
         self.phones = {}      # slot -> {"name":..., "frames": int}
         self.listeners = []   # callables(bytes) del PC (servidor local)
+        self.senders = {}     # slot -> callable(bytes): para enviar al teléfono
+        self.play = None      # canción que suena en el PC: {"id","file","t","playing","rate"} + "path"
+        self.resolve = None   # id de canción -> carpeta reproductor/
 
     # --- ciclo de vida
     @property
@@ -368,6 +372,53 @@ class Hub:
             except Exception:
                 self.remove_listener(fn)
 
+    # --- canción en el teléfono (para escucharla allí sin retraso, con audífonos)
+    def set_play(self, msg):
+        """El PC informa qué suena y dónde va. Se reenvía a los teléfonos."""
+        path = None
+        folder = self.resolve(str(msg.get("id", ""))) if self.resolve else None
+        name = str(msg.get("file", ""))
+        if folder is not None and re.fullmatch(r"(inst|voz)(_[+-]\d+)?\.m4a", name):
+            path = Path(folder) / name
+        with self.lock:
+            prev = self.play
+            self.play = {"type": "play", "id": msg.get("id"), "file": name if path else None,
+                         "t": float(msg.get("t") or 0), "playing": bool(msg.get("playing")),
+                         "rate": float(msg.get("rate") or 1), "path": path}
+            ss = list(self.senders.values())
+        pub = {k: v for k, v in self.play.items() if k != "path"}
+        frame = ws_frame(json.dumps(pub).encode(), 1)
+        for fn in ss:
+            try:
+                fn(frame)
+            except Exception:
+                pass
+
+    def play_msg(self):
+        with self.lock:
+            p = self.play
+        return None if not p else json.dumps({k: v for k, v in p.items() if k != "path"})
+
+    def song_path(self):
+        with self.lock:
+            return self.play.get("path") if self.play else None
+
+    def forward_text(self, slot, data: bytes):
+        """Medidas del teléfono (latencia) hacia el PC."""
+        try:
+            m = json.loads(data.decode("utf-8"))
+        except ValueError:
+            return
+        m["slot"] = slot
+        with self.lock:
+            ls = list(self.listeners)
+        f = ws_frame(json.dumps(m).encode(), 1)
+        for fn in ls:
+            try:
+                fn(f)
+            except Exception:
+                pass
+
     def push_audio(self, slot, payload):
         p = self.phones.get(slot)
         if p is not None:
@@ -442,7 +493,7 @@ def _make_phone_handler(hub: Hub):
             u = urllib.parse.urlparse(self.path)
             q = urllib.parse.parse_qs(u.query)
             code = q.get("c", [""])[0]
-            if u.path not in ("/m", "/ws"):
+            if u.path not in ("/m", "/ws", "/a"):
                 return self._send(404, b"no encontrado")
             if not hub.check_code(code):
                 return self._send(403, "Código incorrecto o sesión cerrada. Escanea de nuevo el QR del PC."
@@ -450,6 +501,10 @@ def _make_phone_handler(hub: Hub):
             if u.path == "/m":
                 f = (hub.static_dir or _static()) / "phone.html"
                 return self._send(200, f.read_bytes(), "text/html; charset=utf-8")
+            if u.path == "/a":  # la pista que suena en el PC (para escucharla en el teléfono)
+                from .server import send_file
+                p = hub.song_path()
+                return send_file(self, p) if p else self._send(404, b"sin cancion")
             if not ws_handshake(self):
                 return
             slot = hub.claim_slot(q.get("n", [""])[0].strip())
@@ -457,8 +512,19 @@ def _make_phone_handler(hub: Hub):
                 self.wfile.write(ws_frame(json.dumps({"type": "full"}).encode(), 1))
                 self.wfile.write(ws_frame(b"", 8))
                 return
+            wlock = threading.Lock()
+
+            def send(frame):
+                with wlock:
+                    self.wfile.write(frame)
+                    self.wfile.flush()
             try:
-                self.wfile.write(ws_frame(json.dumps({"type": "hello", "slot": slot}).encode(), 1))
+                send(ws_frame(json.dumps({"type": "hello", "slot": slot}).encode(), 1))
+                pm = hub.play_msg()
+                if pm:
+                    send(ws_frame(pm.encode(), 1))
+                with hub.lock:
+                    hub.senders[slot] = send
                 while hub.active:
                     m = ws_read(self.rfile)
                     if m is None:
@@ -467,14 +533,19 @@ def _make_phone_handler(hub: Hub):
                     if op == 8:
                         break
                     if op == 9:  # ping
-                        self.wfile.write(ws_frame(data, 10))
+                        send(ws_frame(data, 10))
                     elif op == 2 and len(data) >= 10:
                         hub.push_audio(slot, data)
-                    elif op == 1 and data[:1] == b"{":  # medida de latencia: eco inmediato
-                        self.wfile.write(ws_frame(data, 1))
+                    elif op == 1 and data[:1] == b"{":
+                        if b'"lat"' in data[:20]:  # latencia medida en el teléfono -> PC
+                            hub.forward_text(slot, data)
+                        else:  # medida de latencia: eco inmediato
+                            send(ws_frame(data, 1))
             except (OSError, ssl.SSLError, struct.error):
                 pass
             finally:
+                with hub.lock:
+                    hub.senders.pop(slot, None)
                 hub.release_slot(slot)
 
     return P
@@ -483,10 +554,12 @@ def _make_phone_handler(hub: Hub):
 HUB = Hub()
 
 
-def serve_local_ws(handler, hub: Hub = None):
+def serve_local_ws(handler, hub: Hub = None, resolve=None):
     """Se llama desde el servidor local (127.0.0.1) con el handler ya autorizado: mantiene un
     WebSocket abierto hacia la interfaz del PC y le reenvía estado y audio de los teléfonos."""
     hub = hub or HUB
+    if resolve is not None:
+        hub.resolve = resolve
     if not ws_handshake(handler):
         return
     wlock = threading.Lock()
@@ -509,6 +582,13 @@ def serve_local_ws(handler, hub: Hub = None):
             m = ws_read(handler.rfile)
             if m is None or m[0] == 8:
                 break
+            if m[0] == 1:  # el PC informa la canción y la posición
+                try:
+                    msg = json.loads(m[1].decode("utf-8"))
+                except ValueError:
+                    continue
+                if msg.get("type") == "play":
+                    hub.set_play(msg)
     except (OSError, struct.error):
         pass
     finally:

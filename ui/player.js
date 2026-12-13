@@ -6,7 +6,29 @@ inst.preload=voz.preload="auto";inst.crossOrigin=voz.crossOrigin="anonymous";
 for(const a of [inst,voz]){a.preservesPitch=true;a.mozPreservesPitch=true;a.webkitPreservesPitch=true}
 const video=$("bgvideo");
 
-let gMicOut=null;
+let gMicOut=null,songDelay=null;
+// ---------- sincronía con teléfonos en modo audífonos ----------
+// El teléfono reproduce la canción y la voz propia (sin red de por medio). Su voz llega al PC con
+// un retraso L (entrada/salida del teléfono + media ida de red + colchón): el PC atrasa la canción,
+// el vídeo y la letra exactamente L para que el público oiga todo junto.
+let AVD=0;const SYNC={manual:0,auto:0};
+try{SYNC.manual=+localStorage.getItem("ke_sync_ms")||0}catch(e){}
+function updateSync(){
+  let L=0;const now=Date.now();
+  for(const [slot,x] of Object.entries(PH.lat||{})){if(!x.mon||now-x.at>8000)continue;
+    const buf=PH.stats.buf["p"+slot]||40;L=Math.max(L,(x.io+x.rtt/2+buf)/1000)}
+  SYNC.auto=L;const want=L>0?Math.max(0,Math.min(1.5,L+SYNC.manual/1000)):0;
+  if(Math.abs(want-AVD)>0.015){AVD=want;if(songDelay)songDelay.delayTime.setTargetAtTime(AVD,ctx.currentTime,0.05);
+    for(const ch of Object.values(MICS))if(!ch.key.startsWith("p"))ch.dly.delayTime.setTargetAtTime(AVD,ctx.currentTime,0.05)}
+  const el=$("phSync");if(el)el.innerHTML=AVD?`🎧 Modo audífonos: el PC atrasa canción y letra <b>${Math.round(AVD*1000)} ms</b> (medido ${Math.round(L*1000)} ms)`:"Ningún teléfono en modo audífonos";
+}
+setInterval(updateSync,1000);
+// el PC informa a los teléfonos qué suena y dónde (posición sin atrasar)
+let lastPlayMsg=0;
+function sendPlay(force){
+  if(!PH.ws||PH.ws.readyState!==1||!song)return;const now=performance.now();if(!force&&now-lastPlayMsg<500)return;lastPlayMsg=now;
+  const f=(decodeURIComponent(inst.src||"").match(/media\/[^/]+\/([^?]+)/)||[])[1]||"inst.m4a";
+  PH.ws.send(JSON.stringify({type:"play",id:song.id,file:f,t:inst.currentTime,playing:isPlaying(),rate:speed}))}
 // ---------- salidas de audio: canción y micrófono por separado ----------
 // La TV por HDMI suele añadir 100-300 ms de retraso (procesado de imagen): el micrófono se nota
 // "con eco". Solución: escuchar el micrófono por otra salida (parlantes del PC, audífonos, interfaz)
@@ -54,8 +76,9 @@ function setupAudio(){
   gMicOut=ctx.createGain();gMicOut.connect(gMaster); // bus del micrófono: puede ir a otra salida (OUT.apply)
   OUT.apply();
   gInst=ctx.createGain();gVoz=ctx.createGain();
-  ctx.createMediaElementSource(inst).connect(gInst).connect(gMaster);
-  ctx.createMediaElementSource(voz).connect(gVoz).connect(gMaster);
+  songDelay=ctx.createDelay(2);songDelay.connect(gMaster);
+  ctx.createMediaElementSource(inst).connect(gInst).connect(songDelay);
+  ctx.createMediaElementSource(voz).connect(gVoz).connect(songDelay);
   applyVoice();applyVol();
 }
 // "Solo voz": silencia los instrumentos y deja la voz al 100 % (para aprender la melodía)
@@ -228,12 +251,13 @@ function renderLine(el,line,t){
 }
 function frame(){
   requestAnimationFrame(frame);if(!song||!$("player").classList.contains("on"))return;
-  const t=REMOTE?remoteTime():inst.currentTime,d=inst.duration||song.duration||1;
-  if(!REMOTE){tick(t);scoreFrame(t)}
+  // tr = posición real de la pista; t = lo que se oye (atrasado AVD en modo audífonos del teléfono)
+  const tr=REMOTE?remoteTime():inst.currentTime,t=REMOTE?tr:Math.max(0,tr-AVD),d=inst.duration||song.duration||1;
+  if(!REMOTE){tick(t);scoreFrame(t);sendPlay()}
   if(!REMOTE&&isPlaying()){ // sincronía de voz y vídeo con la pista principal
-    if(Math.abs(voz.currentTime-t)>0.06)voz.currentTime=t;
+    if(Math.abs(voz.currentTime-tr)>0.06)voz.currentTime=tr;
     if(song.has_video&&Math.abs(video.currentTime-t)>0.25)video.currentTime=t;
-    if(A!=null&&B!=null&&t>=B)seekTo(A);
+    if(A!=null&&B!=null&&tr>=B)seekTo(A);
   }
   if(document.activeElement!==$("seek"))$("seek").value=t/d*1000;
   $("time").textContent=fmt(t)+" / "+fmt(d);
@@ -339,18 +363,19 @@ function buildChain(key,src){
   const gain=ctx.createGain(),dry=ctx.createGain(),wet=ctx.createGain();
   const conv=ctx.createConvolver();conv.buffer=IMPULSE||(IMPULSE=impulse());
   const delay=ctx.createDelay(1),fb=ctx.createGain();delay.delayTime.value=0.13;fb.gain.value=0.28;
-  const out=ctx.createGain();out.connect(gMicOut);
+  const out=ctx.createGain(),dly=ctx.createDelay(2);out.connect(dly);dly.connect(gMicOut);
+  if(!key.startsWith("p"))dly.delayTime.value=AVD; // micrófonos del PC: se atrasan igual que la canción
   src.connect(gain);gain.connect(dry).connect(out);
   gain.connect(conv).connect(wet);gain.connect(delay);delay.connect(fb).connect(delay);delay.connect(wet);wet.connect(out);
   const hp=ctx.createBiquadFilter();hp.type="highpass";hp.frequency.value=90;const lp=ctx.createBiquadFilter();lp.type="lowpass";lp.frequency.value=1500;
   const an=ctx.createAnalyser();an.fftSize=2048;src.connect(hp).connect(lp).connect(an);
-  const ch={key,src,gain,wet,out,an,buf:new Float32Array(2048),floor:0.004,hist:[],trail:[],sc:{hit:0,tot:0},color:"#fff",name:""};MICS[key]=ch;
-  if(recDest){gain.connect(recDest);ch.recConnected=true}
+  const ch={key,src,gain,wet,out,dly,an,buf:new Float32Array(2048),floor:0.004,hist:[],trail:[],sc:{hit:0,tot:0},color:"#fff",name:""};MICS[key]=ch;
+  if(recDest){dly.connect(recDest);ch.recConnected=true}
   applyMic();return ch}
-async function setChainOut(ch,dev){try{ch.out.disconnect()}catch(e){}
-  if(!dev||dev==="same")ch.out.connect(gMicOut);else if(dev!=="none"){const d=await sinkNode(dev);ch.out.connect(d||gMicOut)}
-  if(recDest&&ch.recConnected)ch.gain.connect(recDest)}
-function dropChain(key){const ch=MICS[key];if(!ch)return;try{ch.src.disconnect();ch.gain.disconnect();ch.wet.disconnect();ch.out.disconnect()}catch(e){}delete MICS[key];
+async function setChainOut(ch,dev){try{ch.dly.disconnect()}catch(e){}
+  if(!dev||dev==="same")ch.dly.connect(gMicOut);else if(dev!=="none"){const d=await sinkNode(dev);ch.dly.connect(d||gMicOut)}
+  if(recDest&&ch.recConnected)ch.dly.connect(recDest)}
+function dropChain(key){const ch=MICS[key];if(!ch)return;try{ch.src.disconnect();ch.gain.disconnect();ch.wet.disconnect();ch.out.disconnect();ch.dly.disconnect()}catch(e){}delete MICS[key];
   if(mic===ch){mic=MICS.local||Object.values(MICS)[0]||null}updMicUI()}
 function useMic(key){if(MICS[key]){mic=MICS[key];mic.hist=[];updMicUI();return true}return false}
 function micLabel(key){if(key==="local")return "Micrófono del PC";const p=PH.phones.find(x=>"p"+x.slot===key);return p?p.name:"Teléfono "+key.slice(1)}
@@ -462,9 +487,10 @@ async function phoneSync(phones){
 }
 function phoneSocket(){
   if(PH.ws)return;const ws=new WebSocket(API.base.replace(/^http/,"ws")+"api/phonemic/ws?t="+encodeURIComponent(API.token));
-  ws.binaryType="arraybuffer";PH.ws=ws;
+  ws.binaryType="arraybuffer";PH.ws=ws;ws.onopen=()=>sendPlay(true);
   ws.onmessage=e=>{
-    if(typeof e.data==="string"){const m=JSON.parse(e.data);if(m.type==="status"){PH.active=m.active;phoneSync(m.phones)}return}
+    if(typeof e.data==="string"){const m=JSON.parse(e.data);if(m.type==="status"){PH.active=m.active;phoneSync(m.phones)}
+      if(m.lat){(PH.lat||(PH.lat={}))[m.slot]={io:+m.io||0,rtt:+m.rtt||0,mon:!!m.mon,at:Date.now()};updateSync()}return}
     const b=e.data,slot=new Uint8Array(b,0,1)[0],node=PH.nodes["p"+slot];
     PH.stats.frames++;PH.stats.delay=Date.now()-new DataView(b,8,8).getFloat64(0,true); // solo es exacto si ambos relojes coinciden
     if(node){const pcm=b.slice(16);node.port.postMessage(pcm,[pcm])}};
@@ -479,6 +505,8 @@ async function phoneStop(){try{await api("phonemic/stop",{})}catch(e){}PH.active
 function renderPhoneList(){const el=$("phList");if(!el)return;
   el.innerHTML=PH.phones.length?PH.phones.map(p=>`<div class="phrow">${icon("smartphone",16)} <b>${esc(p.name)}</b><span class="sub">micrófono ${p.slot}</span>${mic&&mic.key==="p"+p.slot?'<span class="tagok">puntúa</span>':`<button class="btn sm" data-use="p${p.slot}">Puntuar con este</button>`}</div>`).join("")
     :`<p class="sub">Esperando teléfonos… (hasta 4, para duetos)</p>`;
+  el.insertAdjacentHTML("beforeend",`<div class="phsync"><div id="phSync" class="sub"></div><label class="sub">Ajuste fino <input type="range" id="phSyncAdj" min="-300" max="300" step="10" value="${SYNC.manual}"> <span id="phSyncV">${SYNC.manual} ms</span></label></div>`);
+  $("phSyncAdj").oninput=e=>{SYNC.manual=+e.target.value;$("phSyncV").textContent=SYNC.manual+" ms";try{localStorage.setItem("ke_sync_ms",SYNC.manual)}catch(x){}updateSync()};updateSync();
   el.querySelectorAll("[data-use]").forEach(b=>b.onclick=()=>{useMic(b.dataset.use);renderPhoneList()})}
 async function phoneDialog(){
   if(!PH.active&&!(await phoneStart()))return;const i=PH.info;
@@ -611,7 +639,7 @@ $("camBtn").onclick=async()=>{if(rec&&rec.state==="recording")return toast("Det�
   if(cam)return camOff();try{await camOn();toast("Cámara lista: al grabar se guarda el video con tu voz","ok",3500)}catch(e){toast("No se pudo abrir la cámara: "+(e.message||e.name),"err",5000)}};
 async function recStart(){
   ensureRecDest();if(!mic){try{await micOn()}catch(e){toast("Se grabará solo la pista (sin micrófono)","",3500)}}
-  for(const ch of Object.values(MICS))if(!ch.recConnected){ch.gain.connect(recDest);ch.recConnected=true}
+  for(const ch of Object.values(MICS))if(!ch.recConnected){ch.dly.connect(recDest);ch.recConnected=true}
   const withVideo=!!(cam&&cam.getVideoTracks().some(t=>t.readyState==="live"));
   const stream=withVideo?new MediaStream([...cam.getVideoTracks(),...recDest.stream.getAudioTracks()]):recDest.stream;
   const pick=l=>l.find(m=>MediaRecorder.isTypeSupported(m))||"";
@@ -718,3 +746,5 @@ $("tuEnd").onclick=()=>{$("turn").classList.remove("on");if(DUEL&&DUEL.scores.so
 $("rkAgain").onclick=()=>{const d=DUEL;$("ranking").classList.remove("on");duelStart(d.cfg,d.pool)};
 $("rkClose").onclick=()=>{$("ranking").classList.remove("on");DUEL=null;updParty()};
 $("duelBtn").onclick=()=>duelSetup();
+
+for(const ev of ["play","pause","seeked","ratechange","loadedmetadata"])inst.addEventListener(ev,()=>sendPlay(true));

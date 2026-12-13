@@ -17,6 +17,8 @@ h1{margin:0;font-size:24px}.sub{color:var(--mut);margin:0;max-width:340px}
 .meter i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--ok),#ffd23f,var(--acc));transition:width .06s}
 #st{font-weight:700}#st.err{color:var(--acc)}#st.ok{color:var(--ok)}
 small{color:var(--mut)}
+.mon{max-width:340px;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px;text-align:left;font-weight:700}
+.mon input{transform:scale(1.3);margin-right:8px}#monBox{display:flex;flex-direction:column;gap:8px;width:min(320px,100%)}#monBox label{display:flex;justify-content:space-between;gap:10px;color:var(--mut)}
 </style>
 </head>
 <body>
@@ -24,7 +26,9 @@ small{color:var(--mut)}
   <h1>🎤 Micrófono del karaoke</h1>
   <p class="sub">Tu voz sale por los parlantes del PC. Mantén esta pantalla abierta mientras cantas.</p>
   <input class="field" id="name" maxlength="24" placeholder="Tu nombre (opcional)">
+  <label class="mon"><input type="checkbox" id="mon"> 🎧 Escuchar la canción y mi voz aquí<br><small>Con audífonos en el celular: te oyes sin retraso. El PC atrasa su sonido para quedar sincronizado.</small></label>
   <button class="btn" id="go">Empezar</button>
+  <div id="monBox" hidden><label>Canción <input type="range" id="songVol" min="0" max="100" value="80"></label><label>Mi voz <input type="range" id="myVol" min="0" max="150" value="90"></label></div>
   <div class="meter"><i id="lvl"></i></div>
   <div id="st">Listo para conectar</div>
   <small id="info"></small>
@@ -34,7 +38,36 @@ const $=id=>document.getElementById(id);
 const code=new URLSearchParams(location.search).get("c")||"";
 const RATE=24000,CHUNK=480; // 20 ms por paquete
 let ws=null,ctx=null,stream=null,node=null,running=false,wake=null,rtt=null,sent=0,retry=0;
-try{$("name").value=localStorage.getItem("ke_phone_name")||""}catch(e){}
+try{$("name").value=localStorage.getItem("ke_phone_name")||"";$("mon").checked=localStorage.getItem("ke_phone_mon")==="1"}catch(e){}
+// ---- modo audífonos: la canción y la voz propia suenan en el teléfono (sin el retraso de la red) ----
+let song=null,songGain=null,myGain=null,play=null,playAt=0,lastLat=0;
+function monitorOn(src){
+  myGain=ctx.createGain();myGain.gain.value=+$("myVol").value/100;src.connect(myGain).connect(ctx.destination);
+  song=new Audio();song.preload="auto";song.crossOrigin="anonymous";
+  songGain=ctx.createGain();songGain.gain.value=+$("songVol").value/100;
+  try{ctx.createMediaElementSource(song).connect(songGain).connect(ctx.destination)}catch(e){}
+  song.play().catch(()=>{}); // iOS: "bendice" el elemento dentro del toque del usuario
+  $("monBox").hidden=false;
+}
+$("songVol").oninput=e=>songGain&&(songGain.gain.value=e.target.value/100);
+$("myVol").oninput=e=>myGain&&(myGain.gain.value=e.target.value/100);
+function onPlay(m){ // estado de la canción en el PC
+  play=m;playAt=performance.now();if(!song)return;
+  const url=m.file?`/a?c=${encodeURIComponent(code)}&f=${encodeURIComponent(m.id+"/"+m.file)}`:"";
+  if(url&&!song.src.endsWith(url)){song.src=url;song.load()}
+  if(!m.file){song.pause();return}
+  song.playbackRate=m.rate||1;
+  if(m.playing&&song.paused)song.play().catch(()=>{});
+  if(!m.playing&&!song.paused)song.pause();
+}
+// sincronía fina: posición estimada del PC (t + tiempo desde el aviso + media ida)
+setInterval(()=>{if(!song||!play||!play.playing||song.readyState<2)return;
+  const target=play.t+((performance.now()-playAt)/1000+(rtt||40)/2000)*(play.rate||1);
+  const d=song.currentTime-target;if(Math.abs(d)>0.08)song.currentTime=target+0.02},250);
+// latencia propia (salida a los audífonos + entrada del micrófono) para que el PC atrase su sonido igual
+setInterval(()=>{if(!ws||ws.readyState!==1||!ctx||!$("mon").checked)return;
+  const io=(ctx.outputLatency||ctx.baseLatency||0.02)+(ctx.baseLatency||0.01)+0.02;
+  ws.send(JSON.stringify({lat:1,io:Math.round(io*1000),rtt:rtt||0,mon:true}))},2000);
 function st(t,k=""){$("st").textContent=t;$("st").className=k}
 
 const WORKLET=`class Cap extends AudioWorkletProcessor{
@@ -59,6 +92,8 @@ async function start(){
   await ctx.audioWorklet.addModule(URL.createObjectURL(new Blob([WORKLET],{type:"text/javascript"})));
   node=new AudioWorkletNode(ctx,"cap");
   const src=ctx.createMediaStreamSource(stream);src.connect(node);
+  try{localStorage.setItem("ke_phone_mon",$("mon").checked?"1":"0")}catch(e){}
+  if($("mon").checked)monitorOn(src);
   const mute=ctx.createGain();mute.gain.value=0;node.connect(mute).connect(ctx.destination); // mantiene vivo el procesador
   node.port.onmessage=e=>{const {pcm,peak}=e.data;$("lvl").style.width=Math.min(100,peak*140)+"%";
     if(!ws||ws.readyState!==1||ws.bufferedAmount>32000)return; // red lenta: descartar en vez de acumular retraso
@@ -74,12 +109,13 @@ function connect(name){
   ws.onmessage=e=>{if(typeof e.data!=="string")return;let m;try{m=JSON.parse(e.data)}catch(x){return}
     if(m.type==="hello"){retry=0;st(`Conectado como micrófono ${m.slot}`,"ok")}
     if(m.type==="full")st("Ya hay demasiados teléfonos conectados","err");
+    if(m.type==="play")onPlay(m);
     if(m.type==="ping"){rtt=Date.now()-m.t;$("info").textContent=`Red: ${rtt} ms ida y vuelta`}};
   ws.onclose=()=>{if(!running)return;st("Se perdió la conexión. Reintentando…","err");
     setTimeout(()=>running&&connect(name),Math.min(5000,500*(++retry)))};
 }
 setInterval(()=>{if(ws&&ws.readyState===1)ws.send(JSON.stringify({type:"ping",t:Date.now()}))},2000);
-function stop(){running=false;try{ws&&ws.close()}catch(e){}stream&&stream.getTracks().forEach(t=>t.stop());ctx&&ctx.close();
+function stop(){running=false;if(song){song.pause();song.src="";song=null}$("monBox").hidden=true;try{ws&&ws.close()}catch(e){}stream&&stream.getTracks().forEach(t=>t.stop());ctx&&ctx.close();
   ws=ctx=stream=node=null;try{wake&&wake.release()}catch(e){}$("go").classList.remove("on");$("go").textContent="Empezar";$("lvl").style.width="0";st("Detenido")}
 $("go").onclick=()=>running?stop():start();
 document.addEventListener("visibilitychange",async()=>{if(running&&document.visibilityState==="visible"){try{wake=await navigator.wakeLock?.request("screen")}catch(e){}ctx&&ctx.resume()}});

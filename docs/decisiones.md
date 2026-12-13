@@ -210,3 +210,8 @@ El modo fiesta y la segunda pantalla quedan **incluidos en la versión de Steam*
 - Botón "Dueto" en el reproductor: de 2 a 6 cantantes, cada uno con nombre, color, entrada (cualquier micrófono del PC, interfaz de audio o teléfono conectado) y escucha propia (igual que los demás, no escucharse, o unos audífonos/salida concretos vía `setSinkId`).
 - Cada voz tiene su detección de tono, su línea en el visor de notas (color propio, ligeramente desplazada para no taparse) y su puntuación en vivo; al final, resultado por cantante y ganador.
 - Internamente cada cadena de micrófono tiene salida propia (`ch.out`) y la puntuación es por cadena (`ch.sc`, `ch.trail`); las salidas extra se comparten por dispositivo (`sinkNode`).
+
+## 2.11.0 — Teléfono en modo audífonos (sin latencia para quien canta)
+- En la página del teléfono, opción "🎧 Escuchar la canción y mi voz aquí": el teléfono reproduce la pista (la descarga del PC por `/a`, con Range) sincronizada con la posición que el PC envía cada 0,5 s y en cada play/pausa/salto, y mezcla la voz propia localmente (sin red de por medio). Volúmenes de canción y voz en el teléfono.
+- El teléfono informa cada 2 s su latencia de entrada/salida y la red (`{"lat":1,"io","rtt"}`); el PC calcula L = io + rtt/2 + colchón del worklet y atrasa canción, voz guía, vídeo, letra, puntuación y micrófonos del PC exactamente L (DelayNode), así la voz del teléfono y la canción salen juntas por los parlantes. Ajuste fino ±300 ms en el panel del teléfono.
+- Servidor: `Hub.set_play` / `play_msg` / `song_path` / `forward_text`; `server.send_file` compartido.
