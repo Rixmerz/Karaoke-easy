@@ -1,4 +1,4 @@
-﻿#define AppName "Karaoke Easy"
+#define AppName "Karaoke Easy"
 #ifndef AppVersion
   #define AppVersion "1.0.0"
 #endif
@@ -68,6 +68,9 @@ Source: "..\dist\KaraokeEngine\*"; DestDir: "{app}\engine"; Excludes: "\_interna
 Source: "..\dist\KaraokeEngine\*"; DestDir: "{app}\engine"; Flags: ignoreversion recursesubdirs createallsubdirs
 #endif
 
+[UninstallRun]
+Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall delete rule name=""Karaoke Easy (micrófono del teléfono)"""; Flags: runhidden; RunOnceId: "fwrule"; Check: IsAdminInstallMode
+
 [UninstallDelete]
 Type: files; Name: "{app}\engine\auto_gpu.flag"
 
@@ -86,6 +89,10 @@ Name: "{group}\{cm:UninstallProgram,{#AppName}}"; Filename: "{uninstallexe}"
 Name: "{autodesktop}\{#AppName}"; Filename: "{#MainExe}"; Tasks: desktopicon
 
 [Run]
+; Firewall de Windows: permitir que el teléfono (mismo wifi) llegue al motor. Solo si se instala como administrador;
+; si no, la app ofrece un botón "Permitir conexión" que pide el permiso al usarlo.
+Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall delete rule name=""Karaoke Easy (micrófono del teléfono)"""; Flags: runhidden; Check: IsAdminInstallMode
+Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall add rule name=""Karaoke Easy (micrófono del teléfono)"" dir=in action=allow program=""{app}\engine\KaraokeEngine.exe"" enable=yes profile=any protocol=TCP"; Flags: runhidden; Check: IsAdminInstallMode
 Filename: "{#MainExe}"; Description: "{cm:LaunchProgram,{#AppName}}"; Flags: nowait postinstall skipifsilent
 ; actualización automática desde la app (/RELAUNCH): volver a abrirla al terminar
 Filename: "{#MainExe}"; Flags: nowait; Check: ShouldRelaunch

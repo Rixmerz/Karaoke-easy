@@ -215,3 +215,8 @@ El modo fiesta y la segunda pantalla quedan **incluidos en la versión de Steam*
 - En la página del teléfono, opción "🎧 Escuchar la canción y mi voz aquí": el teléfono reproduce la pista (la descarga del PC por `/a`, con Range) sincronizada con la posición que el PC envía cada 0,5 s y en cada play/pausa/salto, y mezcla la voz propia localmente (sin red de por medio). Volúmenes de canción y voz en el teléfono.
 - El teléfono informa cada 2 s su latencia de entrada/salida y la red (`{"lat":1,"io","rtt"}`); el PC calcula L = io + rtt/2 + colchón del worklet y atrasa canción, voz guía, vídeo, letra, puntuación y micrófonos del PC exactamente L (DelayNode), así la voz del teléfono y la canción salen juntas por los parlantes. Ajuste fino ±300 ms en el panel del teléfono.
 - Servidor: `Hub.set_play` / `play_msg` / `song_path` / `forward_text`; `server.send_file` compartido.
+
+## 2.11.1 — Arreglo: el teléfono no llegaba al PC al escanear el QR
+- El servidor del teléfono escucha en todas las interfaces (0.0.0.0) y no solo en la IP elegida; el diálogo ofrece las otras IPs del PC (wifi, cable…) con su QR si la principal no abre. Las IPs de adaptadores virtuales (VirtualBox, WSL/Docker) quedan al final.
+- Firewall de Windows: el instalador (modo administrador) crea la regla de entrada para el motor y la borra al desinstalar; si falta, el diálogo lo avisa y el botón "Permitir conexión" la crea pidiendo permiso (UAC).
+- Dueto: los teléfonos 1-4 se pueden elegir como entrada aunque aún no estén conectados; se suman solos al conectarse.

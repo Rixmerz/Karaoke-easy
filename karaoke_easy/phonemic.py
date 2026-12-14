@@ -245,6 +245,68 @@ def lan_ip() -> str:
     return "127.0.0.1"
 
 
+def _private(ip):
+    a = [int(x) for x in ip.split(".")]
+    return a[0] == 10 or (a[0] == 172 and 16 <= a[1] <= 31) or (a[0] == 192 and a[1] == 168)
+
+
+def lan_ips() -> list:
+    """Todas las IPv4 de este PC que un teléfono del mismo wifi podría alcanzar, la más probable
+    primero. Un PC suele tener varias (wifi, cable, VPN, máquinas virtuales): si el QR usa la de
+    un adaptador virtual, el teléfono no llega."""
+    found = []
+    first = lan_ip()
+    try:
+        for fam, _, _, _, addr in socket.getaddrinfo(socket.gethostname(), None, socket.AF_INET):
+            found.append(addr[0])
+    except OSError:
+        pass
+    found.insert(0, first)
+
+    def rank(ip):
+        if ip.startswith(("127.", "169.254.", "0.")):
+            return 9
+        a = [int(x) for x in ip.split(".")]
+        virtual = (a[0] == 192 and a[1] == 168 and a[2] in (56, 99)) or (a[0] == 172 and 17 <= a[1] <= 31)
+        return (0 if ip == first and not virtual else 1 if a[0] == 192 and a[1] == 168 and not virtual
+                else 2 if _private(ip) and not virtual else 3 if not virtual else 4)
+
+    out = []
+    for ip in sorted(dict.fromkeys(found), key=rank):
+        if rank(ip) < 9:
+            out.append(ip)
+    return out or ["127.0.0.1"]
+
+
+FW_RULE = "Karaoke Easy (micrófono del teléfono)"
+
+
+def firewall_status():
+    """True si existe la regla de entrada, False si no, None si no aplica (no Windows)."""
+    import sys
+    if sys.platform != "win32":
+        return None
+    import subprocess
+    try:
+        r = subprocess.run(["netsh", "advfirewall", "firewall", "show", "rule", f"name={FW_RULE}"],
+                           capture_output=True, timeout=10, creationflags=0x08000000)
+        return r.returncode == 0
+    except Exception:
+        return None
+
+
+def firewall_allow():
+    """Pide permiso de administrador (UAC) y crea la regla para el motor. Devuelve si se lanzó."""
+    import sys
+    if sys.platform != "win32":
+        return False
+    import ctypes
+    exe = sys.executable
+    args = (f'advfirewall firewall add rule name="{FW_RULE}" dir=in action=allow '
+            f'program="{exe}" enable=yes profile=any protocol=TCP')
+    return ctypes.windll.shell32.ShellExecuteW(None, "runas", "netsh", args, None, 0) > 32
+
+
 class Hub:
     """Estado compartido: sesión activa, teléfonos conectados y oyentes del PC."""
 
@@ -278,11 +340,13 @@ class Hub:
             crt, key = ensure_cert(self.cert_dir)
             ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
             ctx.load_cert_chain(str(crt), str(key))
-            self.host = host or lan_ip()
+            self.ips = [host] if host else lan_ips()
+            self.host = self.ips[0]
+            bind = host or "0.0.0.0"  # todas las interfaces: el QR puede usar cualquiera de las IPs
             httpd = None
             for p in ([port] if port is not None else [PREFERRED_PORT, 0]):
                 try:
-                    httpd = _TLSServer((self.host, p), _make_phone_handler(self), ctx)
+                    httpd = _TLSServer((bind, p), _make_phone_handler(self), ctx)
                     break
                 except OSError:
                     continue
@@ -307,8 +371,8 @@ class Hub:
             h.close_all()
         self._notify(None)
 
-    def url(self):
-        return f"https://{self.host}:{self.port}/m?c={self.code}" if self.active else None
+    def url(self, ip=None):
+        return f"https://{ip or self.host}:{self.port}/m?c={self.code}" if self.active else None
 
     def info(self):
         from . import qr
@@ -316,7 +380,10 @@ class Hub:
         return {"active": self.active, "url": u, "code": self.code, "host": self.host, "port": self.port,
                 "fingerprint": getattr(self, "fp", None) if self.active else None,
                 "qr": qr.svg(u) if u else None,
-                "phones": [{"slot": s, "name": p["name"]} for s, p in sorted(self.phones.items())]}
+                "phones": [{"slot": s, "name": p["name"]} for s, p in sorted(self.phones.items())],
+                "alts": [{"ip": ip, "url": self.url(ip), "qr": qr.svg(self.url(ip))}
+                         for ip in getattr(self, "ips", [])[1:4]] if u else [],
+                "firewall": firewall_status() if u else None}
 
     # --- emparejamiento
     def check_code(self, code) -> bool:

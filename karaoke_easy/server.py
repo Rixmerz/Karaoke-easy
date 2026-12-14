@@ -398,6 +398,8 @@ def make_handler(songs: Songs, run_ffmpeg, token=None, jobs=None, lic=None, pitc
                     return self._json({"error": str(e)}, 400)
             if parts[:2] == ["api", "phonemic"] and len(parts) == 3:
                 from . import phonemic
+                if parts[2] == "firewall":
+                    return self._json({"started": phonemic.firewall_allow()})
                 if parts[2] == "start":
                     try:
                         return self._json(phonemic.HUB.start())

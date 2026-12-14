@@ -412,13 +412,15 @@ const DUO={on:false,singers:[],
     setupAudio();if(ctx.state==="suspended")await ctx.resume();this.stopStreams();
     const used=new Set();let fails=[];
     for(let i=0;i<this.singers.length;i++){const s=this.singers[i];let ch;
-      if(s.input.startsWith("p")){ch=MICS[s.input];if(!ch){fails.push(s.name+" (teléfono no conectado)");continue}}
+      if(s.input.startsWith("p")){ch=MICS[s.input];if(!ch){this.waiting=true;continue}}
       else{const id=s.input.replace(/^dev:/,"");if(used.has(id||"default"))toast(`${s.name} usa el mismo micrófono que otro cantante`,"",4000);used.add(id||"default");
         try{const st=await navigator.mediaDevices.getUserMedia({audio:{deviceId:id?{exact:id}:undefined,echoCancellation:false,noiseSuppression:false,autoGainControl:false,latency:0}});
           ch=buildChain("s"+i,ctx.createMediaStreamSource(st));ch.stream=st}catch(e){fails.push(s.name);continue}}
       ch.name=s.name;ch.color=DUO_COLORS[i%DUO_COLORS.length];await setChainOut(ch,s.out)}
     if(fails.length)toast("No se pudo abrir: "+fails.join(", "),"err",6000);
-    this.on=this.chains().length>0;if(this.on&&!this.chains().includes(mic))mic=this.chains()[0];
+    const wait=this.singers.filter(s=>s.input.startsWith("p")&&!MICS[s.input]);
+    if(wait.length){toast(`Esperando ${wait.map(s=>s.name).join(", ")}: se sumarán solos al conectar su teléfono`,"",5000);if(!PH.active)phoneDialog()}
+    this.on=this.chains().length>0||wait.length>0;if(this.on&&this.chains().length&&!this.chains().includes(mic))mic=this.chains()[0];
     $("duoBtn").classList.toggle("on",this.on);$("player").classList.toggle("duo",this.on);
     if(this.on){if(!scoring)await setScoring(true);resetScore();toast(`Dueto activo: ${this.chains().length} cantantes`,"ok",2500)}
   },
@@ -437,7 +439,7 @@ async function duoDialog(){
   const o=(v,l,c)=>`<option value="${esc(v)}" ${v===c?"selected":""}>${esc(l)}</option>`;
   const rows=()=>DUO.singers.map((s,i)=>`<div class="duo-row" style="--c:${DUO_COLORS[i%DUO_COLORS.length]}"><i class="dot"></i>
       <input class="field" data-k="name" data-i="${i}" value="${esc(s.name)}" maxlength="20">
-      <label>Entrada<select class="field" data-k="input" data-i="${i}">${o("","Micrófono predeterminado",s.input)}${ins.map((d,j)=>o("dev:"+d.deviceId,d.label||"Micrófono "+(j+1),s.input)).join("")}${PH.phones.map(p=>o("p"+p.slot,"📱 "+p.name,s.input)).join("")}</select></label>
+      <label>Entrada<select class="field" data-k="input" data-i="${i}">${o("","Micrófono predeterminado",s.input)}${ins.map((d,j)=>o("dev:"+d.deviceId,d.label||"Micrófono "+(j+1),s.input)).join("")}${[1,2,3,4].map(n=>{const p=PH.phones.find(x=>x.slot===n);return o("p"+n,"📱 "+(p?p.name:`Teléfono ${n} (cuando se conecte)`),s.input)}).join("")}</select></label>
       <label>Escucha<select class="field" data-k="out" data-i="${i}">${o("same","Igual que los demás micrófonos",s.out)}${o("none","No escucharse",s.out)}${outs.map((d,j)=>o(d.deviceId,"🎧 "+(d.label||"Salida "+(j+1)),s.out)).join("")}</select></label>
       ${DUO.singers.length>2?`<button class="btn ghost sm" data-del="${i}" title="Quitar">✕</button>`:""}</div>`).join("");
   modal("Modo dueto",`<p class="sub">Cada cantante con su micrófono (entrada) y, si quiere, sus propios audífonos (escucha). En la línea de notas cada voz se ve de su color y cada uno tiene su puntuación.</p>
@@ -482,7 +484,9 @@ async function phoneSync(phones){
     const node=new AudioWorkletNode(ctx,"ke-phone",{numberOfInputs:0,outputChannelCount:[1]});node.port.onmessage=e=>PH.stats.buf[k]=e.data;
     PH.nodes[k]=node;buildChain(k,node);
     if(!mic||(!DUEL&&mic.key==="local"&&!MICS.local))mic=MICS[k];
-    toast(`📱 ${p.name} conectado como micrófono`,"ok",3000)}
+    toast(`📱 ${p.name} conectado como micrófono`,"ok",3000);
+    const di=DUO.on?DUO.singers.findIndex(x=>x.input===k):-1;
+    if(di>=0){const ch=MICS[k],sg=DUO.singers[di];ch.name=sg.name;ch.color=DUO_COLORS[di%DUO_COLORS.length];setChainOut(ch,sg.out);toast(`${sg.name} se unió al dueto`,"ok",2500)}}
   updMicUI();renderPhoneList();
 }
 function phoneSocket(){
@@ -515,7 +519,13 @@ async function phoneDialog(){
       <li>La primera vez el navegador avisa que la conexión “no es privada”: toca <b>Configuración avanzada → Continuar</b> (en iPhone: <b>Mostrar detalles → visitar este sitio web</b>). Es tu propio PC.</li>
       <li>Toca <b>Empezar</b> y permite el micrófono.</li></ol>
       <p class="sub">O escribe: <code>${esc(i.url)}</code><br>Código de emparejamiento: <b class="code">${esc(i.code)}</b> · huella del certificado ${esc(i.fingerprint||"")}</p></div></div>
+    ${i.firewall===false?`<div class="phwarn">${icon("shield",16)} <div><b>El Firewall de Windows puede bloquear al teléfono.</b><br><span class="sub">Si al escanear la página no carga, permite la conexión (pide permiso de administrador una sola vez).</span></div><button class="btn sm pri" id="phFw">Permitir conexión</button></div>`:""}
+    ${i.alts&&i.alts.length?`<details class="phalt"><summary>¿El teléfono no abre la página? Prueba otra dirección de este PC</summary><div class="phalts">${i.alts.map(a=>`<button class="btn sm" data-qr="${esc(a.ip)}">${esc(a.ip)}</button>`).join("")}</div></details>`:""}
+    <p class="sub">Si sigue sin abrir: el teléfono debe estar en el mismo wifi (no en datos móviles ni en una red "invitados"), y la red de Windows debe ser <b>Privada</b>.</p>
     <div id="phList"></div>`,[{label:"Apagar teléfono",onclick:phoneStop},{label:"Listo",primary:true}]);
+  $("phFw")&&($("phFw").onclick=async()=>{try{const r=await api("phonemic/firewall",{});toast(r.started?"Acepta el aviso de Windows y vuelve a escanear":"No se pudo pedir el permiso",r.started?"ok":"err",5000)}catch(e){toast(e.message,"err")}});
+  document.querySelectorAll("[data-qr]").forEach(b=>b.onclick=()=>{const a=i.alts.find(x=>x.ip===b.dataset.qr);if(!a)return;
+    document.querySelector(".phqr .qr").innerHTML=a.qr;document.querySelector(".phqr code").textContent=a.url;toast("Escanea el código nuevo","",2500)});
   renderPhoneList()}
 $("phoneBtn").onclick=()=>phoneDialog();
 window.KE_PHONE_STATS=()=>({active:PH.active,phones:PH.phones.length,frames:PH.stats.frames,delay:PH.stats.delay,buf:PH.stats.buf,mic:mic&&mic.key});

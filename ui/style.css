@@ -410,3 +410,6 @@ body.lyrics-only #player{cursor:none}
 .duo-row .dot{width:14px;height:14px;border-radius:50%;background:var(--c);box-shadow:0 0 10px var(--c);align-self:center}
 .duo-row label{display:flex;flex-direction:column;font-size:11px;color:var(--mut);gap:2px;min-width:0}.duo-row select{width:100%}
 @media (max-width:760px){.duo-row{grid-template-columns:14px 1fr}.duo-row label{grid-column:2}}
+
+.phwarn{display:flex;gap:10px;align-items:center;background:#ffb54718;border:1px solid #ffb54755;border-radius:12px;padding:10px 12px;margin:10px 0}
+.phwarn>div{flex:1}.phalt{margin:8px 0;color:var(--mut)}.phalt summary{cursor:pointer}.phalts{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
