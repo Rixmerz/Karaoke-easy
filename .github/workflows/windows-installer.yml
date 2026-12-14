@@ -196,14 +196,17 @@ jobs:
             printf '# Karaoke Easy — descargas\n\nSolo instaladores y componentes. Software propietario: todos los derechos reservados.\n' | base64 -w0 > b64
             gh api -X PUT repos/Rixmerz/karaoke-easy-releases/contents/README.md -f message="Inicio" -f content="$(cat b64)"
           fi
+      # Se sube como borrador: mientras el instalador (~1,5 GB) se sube, las apps no ven una versión sin
+      # instalador (antes abrían la página de GitHub). Al terminar se publica como "latest".
       - name: Publicar Release y despachar actualización
+        id: rel
         uses: softprops/action-gh-release@v2
         with:
           repository: Rixmerz/karaoke-easy-releases
           token: ${{ secrets.KARAOKE_EASY_RELEASES_TOKEN }}
           tag_name: v${{ env.APP_VERSION }}
           name: Karaoke Easy ${{ env.APP_VERSION }}
-          make_latest: true
+          draft: true
           body: |
             Instalador para Windows 10/11 (64 bits) con todos los modelos incluidos: no necesita Python ni internet para procesar (solo para buscar la letra).
 
@@ -216,6 +219,11 @@ jobs:
             Versión ${{ env.APP_VERSION }}.
           files: Output/KaraokeEasy-Setup-[0-9]*.exe
       # Solo queda disponible la versión recién publicada: se borran las anteriores y sus tags.
+      - name: Hacer pública la versión (ya con el instalador subido)
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.KARAOKE_EASY_RELEASES_TOKEN }}
+        run: gh api -X PATCH "repos/Rixmerz/karaoke-easy-releases/releases/${{ steps.rel.outputs.id }}" -F draft=false -f make_latest=true --jq '.html_url'
       - name: Borrar versiones anteriores del repositorio de descargas
         shell: bash
         env:

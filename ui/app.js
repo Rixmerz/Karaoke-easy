@@ -559,7 +559,8 @@ function showUpdateBox(rel, v) {
 function updateFlow(rel, v) {
   const assets = (rel.assets || []).filter(a => /^KaraokeEasy-Setup-.*\.exe$/i.test(a.name));
   const asset = assets.find(a => BUNDLED ? !/Ligero/i.test(a.name) : /Ligero/i.test(a.name)) || assets[0];
-  if (!asset || !T?.core) { T?.opener ? T.opener.openUrl(rel.html_url) : open(rel.html_url); return; }
+  if (!asset) { lsSet("ke_upd_checked", "0"); return toast(`La versión ${v} se está terminando de publicar. Vuelve a buscar en unos minutos.`, "", 6000); }
+  if (!T?.core) { T?.opener ? T.opener.openUrl(rel.html_url) : open(rel.html_url); return; }
   const mb = Math.round(asset.size / 1048576);
   modal(`Actualizar a la versión ${esc(v)}`, `<p>Se descargará la actualización (${mb} MB) y se instalará automáticamente. La app se reiniciará al terminar.</p>
     <div class="pbar updbar" id="uBar"><i></i></div><p class="sub" id="uTxt">Tu biblioteca y tus ajustes se conservan.</p>`, [

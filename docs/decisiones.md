@@ -223,3 +223,7 @@ El modo fiesta y la segunda pantalla quedan **incluidos en la versión de Steam*
 
 ## 2.11.2
 - La IP del QR se recalculaba solo al activar el teléfono: si el PC cambiaba de IP (DHCP, otro wifi) el QR quedaba viejo. Ahora se recalcula cada vez que se abre la ventana del teléfono (`Hub.refresh_ips`; el servidor ya escucha en todas las interfaces), y "Regenerar QR" reinicia el servidor con código nuevo.
+
+## 2.11.3 — Arreglo: "Buscar actualizaciones" abría la página de GitHub
+- El Release se creaba público antes de terminar de subir el instalador (~1,5 GB): durante esos minutos la app veía una versión sin instalador y abría la página de GitHub. Ahora se sube como borrador y se publica (`draft=false`, `make_latest`) recién con el instalador arriba.
+- La app, si alguna vez ve una versión sin instalador, avisa "se está terminando de publicar, vuelve en unos minutos" en vez de abrir el navegador.
