@@ -402,6 +402,8 @@ def make_handler(songs: Songs, run_ffmpeg, token=None, jobs=None, lic=None, pitc
                     return self._json({"started": phonemic.firewall_allow()})
                 if parts[2] == "start":
                     try:
+                        if self._body().get("restart") and phonemic.HUB.active:  # nuevo código e IP recalculada
+                            phonemic.HUB.stop()
                         return self._json(phonemic.HUB.start())
                     except OSError as e:
                         return self._json({"error": f"No se pudo abrir la red local: {e}"}, 500)

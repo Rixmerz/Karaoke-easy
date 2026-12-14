@@ -340,6 +340,7 @@ class Hub:
             crt, key = ensure_cert(self.cert_dir)
             ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
             ctx.load_cert_chain(str(crt), str(key))
+            self.pinned = bool(host)
             self.ips = [host] if host else lan_ips()
             self.host = self.ips[0]
             bind = host or "0.0.0.0"  # todas las interfaces: el QR puede usar cualquiera de las IPs
@@ -374,8 +375,16 @@ class Hub:
     def url(self, ip=None):
         return f"https://{ip or self.host}:{self.port}/m?c={self.code}" if self.active else None
 
+    def refresh_ips(self):
+        """La IP del PC puede cambiar (DHCP, otro wifi, cable): se recalcula cada vez que se pide el
+        QR. El servidor escucha en todas las interfaces, así que no hace falta reiniciarlo."""
+        if self.active and not getattr(self, "pinned", False):
+            self.ips = lan_ips()
+            self.host = self.ips[0]
+
     def info(self):
         from . import qr
+        self.refresh_ips()
         u = self.url()
         return {"active": self.active, "url": u, "code": self.code, "host": self.host, "port": self.port,
                 "fingerprint": getattr(self, "fp", None) if self.active else None,

@@ -513,7 +513,9 @@ function renderPhoneList(){const el=$("phList");if(!el)return;
   $("phSyncAdj").oninput=e=>{SYNC.manual=+e.target.value;$("phSyncV").textContent=SYNC.manual+" ms";try{localStorage.setItem("ke_sync_ms",SYNC.manual)}catch(x){}updateSync()};updateSync();
   el.querySelectorAll("[data-use]").forEach(b=>b.onclick=()=>{useMic(b.dataset.use);renderPhoneList()})}
 async function phoneDialog(){
-  if(!PH.active&&!(await phoneStart()))return;const i=PH.info;
+  if(!PH.active&&!(await phoneStart()))return;
+  try{PH.info=await api("phonemic")}catch(e){} // IP recalculada (puede haber cambiado desde que se activó)
+  const i=PH.info;
   modal("Micrófono del teléfono",`<div class="phqr"><div class="qr">${i.qr}</div><div>
       <ol class="phsteps"><li>Conecta el teléfono al <b>mismo wifi</b> que este PC.</li><li>Escanea el código con la cámara.</li>
       <li>La primera vez el navegador avisa que la conexión “no es privada”: toca <b>Configuración avanzada → Continuar</b> (en iPhone: <b>Mostrar detalles → visitar este sitio web</b>). Es tu propio PC.</li>
@@ -522,7 +524,7 @@ async function phoneDialog(){
     ${i.firewall===false?`<div class="phwarn">${icon("shield",16)} <div><b>El Firewall de Windows puede bloquear al teléfono.</b><br><span class="sub">Si al escanear la página no carga, permite la conexión (pide permiso de administrador una sola vez).</span></div><button class="btn sm pri" id="phFw">Permitir conexión</button></div>`:""}
     ${i.alts&&i.alts.length?`<details class="phalt"><summary>¿El teléfono no abre la página? Prueba otra dirección de este PC</summary><div class="phalts">${i.alts.map(a=>`<button class="btn sm" data-qr="${esc(a.ip)}">${esc(a.ip)}</button>`).join("")}</div></details>`:""}
     <p class="sub">Si sigue sin abrir: el teléfono debe estar en el mismo wifi (no en datos móviles ni en una red "invitados"), y la red de Windows debe ser <b>Privada</b>.</p>
-    <div id="phList"></div>`,[{label:"Apagar teléfono",onclick:phoneStop},{label:"Listo",primary:true}]);
+    <div id="phList"></div>`,[{label:"Apagar teléfono",onclick:phoneStop},{label:"Regenerar QR",onclick:async()=>{try{PH.info=await api("phonemic/start",{restart:true});PH.active=true}catch(e){return toast(e.message,"err")}setTimeout(phoneDialog,50)}},{label:"Listo",primary:true}]);
   $("phFw")&&($("phFw").onclick=async()=>{try{const r=await api("phonemic/firewall",{});toast(r.started?"Acepta el aviso de Windows y vuelve a escanear":"No se pudo pedir el permiso",r.started?"ok":"err",5000)}catch(e){toast(e.message,"err")}});
   document.querySelectorAll("[data-qr]").forEach(b=>b.onclick=()=>{const a=i.alts.find(x=>x.ip===b.dataset.qr);if(!a)return;
     document.querySelector(".phqr .qr").innerHTML=a.qr;document.querySelector(".phqr code").textContent=a.url;toast("Escanea el código nuevo","",2500)});

@@ -220,3 +220,6 @@ El modo fiesta y la segunda pantalla quedan **incluidos en la versión de Steam*
 - El servidor del teléfono escucha en todas las interfaces (0.0.0.0) y no solo en la IP elegida; el diálogo ofrece las otras IPs del PC (wifi, cable…) con su QR si la principal no abre. Las IPs de adaptadores virtuales (VirtualBox, WSL/Docker) quedan al final.
 - Firewall de Windows: el instalador (modo administrador) crea la regla de entrada para el motor y la borra al desinstalar; si falta, el diálogo lo avisa y el botón "Permitir conexión" la crea pidiendo permiso (UAC).
 - Dueto: los teléfonos 1-4 se pueden elegir como entrada aunque aún no estén conectados; se suman solos al conectarse.
+
+## 2.11.2
+- La IP del QR se recalculaba solo al activar el teléfono: si el PC cambiaba de IP (DHCP, otro wifi) el QR quedaba viejo. Ahora se recalcula cada vez que se abre la ventana del teléfono (`Hub.refresh_ips`; el servidor ya escucha en todas las interfaces), y "Regenerar QR" reinicia el servidor con código nuevo.
