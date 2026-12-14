@@ -470,6 +470,16 @@ class Hub:
             except Exception:
                 pass
 
+    def send_phone(self, slot, msg):
+        frame = ws_frame(json.dumps(msg).encode(), 1)
+        with self.lock:
+            ss = [fn for s, fn in self.senders.items() if slot in (None, s)]
+        for fn in ss:
+            try:
+                fn(frame)
+            except Exception:
+                pass
+
     def play_msg(self):
         with self.lock:
             p = self.play
@@ -665,6 +675,8 @@ def serve_local_ws(handler, hub: Hub = None, resolve=None):
                     continue
                 if msg.get("type") == "play":
                     hub.set_play(msg)
+                elif msg.get("type") == "cal":  # calibración: pitidos que el teléfono debe tocar
+                    hub.send_phone(msg.get("slot"), msg)
     except (OSError, struct.error):
         pass
     finally:

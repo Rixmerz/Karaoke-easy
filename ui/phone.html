@@ -64,6 +64,17 @@ function onPlay(m){ // estado de la canción en el PC
 setInterval(()=>{if(!song||!play||!play.playing||song.readyState<2)return;
   const target=play.t+((performance.now()-playAt)/1000+(rtt||40)/2000)*(play.rate||1);
   const d=song.currentTime-target;if(Math.abs(d)>0.08)song.currentTime=target+0.02},250);
+// calibración: pitidos en instantes exactos de la canción; el PC mide cuándo le llegan por el micrófono
+function calBeeps(ts){
+  if(!song||!ctx||song.paused){st("Para calibrar, la canción debe estar sonando","err");return}
+  const now=ctx.currentTime,pos=song.currentTime,rate=song.playbackRate||1;
+  st("Calibrando… (quítate los audífonos 5 s)","ok");
+  for(const t of ts){const at=now+(t-pos)/rate;if(at<now+0.05)continue;
+    const o=ctx.createOscillator(),g=ctx.createGain();o.frequency.value=3000;o.type="sine";
+    g.gain.setValueAtTime(0,at);g.gain.linearRampToValueAtTime(0.9,at+0.004);g.gain.setValueAtTime(0.9,at+0.06);g.gain.linearRampToValueAtTime(0,at+0.07);
+    o.connect(g).connect(ctx.destination);if(window.KE_LOOPBACK&&node)g.connect(node); // pruebas: sin parlante-micrófono real
+    o.start(at);o.stop(at+0.08)}
+  setTimeout(()=>st("Conectado","ok"),(ts[ts.length-1]-pos)/rate*1000+1500)}
 // latencia propia (salida a los audífonos + entrada del micrófono) para que el PC atrase su sonido igual
 setInterval(()=>{if(!ws||ws.readyState!==1||!ctx||!$("mon").checked)return;
   const io=(ctx.outputLatency||ctx.baseLatency||0.02)+(ctx.baseLatency||0.01)+0.02;
@@ -110,6 +121,7 @@ function connect(name){
     if(m.type==="hello"){retry=0;st(`Conectado como micrófono ${m.slot}`,"ok")}
     if(m.type==="full")st("Ya hay demasiados teléfonos conectados","err");
     if(m.type==="play")onPlay(m);
+    if(m.type==="cal")calBeeps(m.ts);
     if(m.type==="ping"){rtt=Date.now()-m.t;$("info").textContent=`Red: ${rtt} ms ida y vuelta`}};
   ws.onclose=()=>{if(!running)return;st("Se perdió la conexión. Reintentando…","err");
     setTimeout(()=>running&&connect(name),Math.min(5000,500*(++retry)))};

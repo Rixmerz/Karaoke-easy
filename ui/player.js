@@ -11,18 +11,63 @@ let gMicOut=null,songDelay=null;
 // El teléfono reproduce la canción y la voz propia (sin red de por medio). Su voz llega al PC con
 // un retraso L (entrada/salida del teléfono + media ida de red + colchón): el PC atrasa la canción,
 // el vídeo y la letra exactamente L para que el público oiga todo junto.
-let AVD=0;const SYNC={manual:0,auto:0};
-try{SYNC.manual=+localStorage.getItem("ke_sync_ms")||0}catch(e){}
+let AVD=0;const SYNC={manual:0,auto:0,cal:{}};
+try{SYNC.manual=+localStorage.getItem("ke_sync_ms")||0;SYNC.cal=JSON.parse(localStorage.getItem("ke_sync_cal")||"{}")}catch(e){}
 function updateSync(){
   let L=0;const now=Date.now();
   for(const [slot,x] of Object.entries(PH.lat||{})){if(!x.mon||now-x.at>8000)continue;
-    const buf=PH.stats.buf["p"+slot]||40;L=Math.max(L,(x.io+x.rtt/2+buf)/1000)}
+    const buf=PH.stats.buf["p"+slot]||40,nm=(PH.phones.find(p=>p.slot==slot)||{}).name||"";
+    // medido con sonido (calibración) si existe; si no, lo que el teléfono informa (suele quedarse corto)
+    L=Math.max(L,SYNC.cal[nm]!=null?SYNC.cal[nm]:(x.io+x.rtt/2+buf)/1000+0.08)}
   SYNC.auto=L;const want=L>0?Math.max(0,Math.min(1.5,L+SYNC.manual/1000)):0;
   if(Math.abs(want-AVD)>0.015){AVD=want;if(songDelay)songDelay.delayTime.setTargetAtTime(AVD,ctx.currentTime,0.05);
     for(const ch of Object.values(MICS))if(!ch.key.startsWith("p"))ch.dly.delayTime.setTargetAtTime(AVD,ctx.currentTime,0.05)}
   const el=$("phSync");if(el)el.innerHTML=AVD?`🎧 Modo audífonos: el PC atrasa canción y letra <b>${Math.round(AVD*1000)} ms</b> (medido ${Math.round(L*1000)} ms)`:"Ningún teléfono en modo audífonos";
 }
 setInterval(updateSync,1000);
+
+// ---------- calibración acústica de la latencia del teléfono ----------
+// El teléfono toca pitidos de 3 kHz en instantes exactos de SU copia de la canción; el PC escucha
+// ese micrófono y anota en qué posición de la pista le llegan. La diferencia es justo lo que hay que
+// atrasar: incluye salida y entrada de audio del teléfono, red, colchón y el error de sincronía.
+let CAL=null;
+async function calibrate(){
+  const ph=PH.phones.find(p=>(PH.lat||{})[p.slot]?.mon);
+  if(!ph)return toast("Primero marca «🎧 Escuchar la canción y mi voz aquí» en el celular y toca Empezar","err",6000);
+  const ch=MICS["p"+ph.slot];if(!ch)return toast("El teléfono aún no envía audio","err");
+  if(!isPlaying()){await play();await new Promise(r=>setTimeout(r,1200))}
+  await calWorklet();
+  const det=new AudioWorkletNode(ctx,"ke-beep");ch.src.connect(det);const mute=ctx.createGain();mute.gain.value=0;det.connect(mute).connect(ctx.destination); // conectado para que el navegador lo procese
+  const t0=inst.currentTime+1.5,ts=[0,0.9,2.1,2.8,4.2,5.0,6.3].map(k=>+(t0+k).toFixed(3));
+  PH.ws.send(JSON.stringify({type:"cal",slot:ph.slot,ts}));
+  toast("Calibrando: el celular sonará 7 pitidos. Quítate los audífonos y deja el celular cerca de ti.","",6000);
+  // reloj de audio <-> posición de la pista (el detector marca cada pitido con su instante exacto de audio)
+  CAL={ts,hits:[],name:ph.name,ctx0:ctx.currentTime,raw0:inst.currentTime,det};
+  det.port.onmessage=e=>{if(CAL)CAL.hits.push(CAL.raw0+(e.data-CAL.ctx0)*speed)};
+  setTimeout(()=>{try{ch.src.disconnect(det)}catch(x){}finishCal()},(ts[ts.length-1]-inst.currentTime)/speed*1000+1800);
+}
+const BEEP_WORKLET=`class B extends AudioWorkletProcessor{constructor(){super();this.k=2*Math.cos(2*Math.PI*3000/sampleRate);this.prev=0;this.last=-9}
+  process(inp){const x=inp[0]&&inp[0][0];if(!x)return true;let s1=0,s2=0,e=0;
+    for(let i=0;i<x.length;i++){const s0=x[i]+this.k*s1-s2;s2=s1;s1=s0;e+=x[i]*x[i]}
+    const p=(s1*s1+s2*s2-this.k*s1*s2)/(x.length*(e||1e-12))*2,t=currentTime;
+    // flanco de subida de la "pureza" a 3 kHz (fracción de la energía en esa frecuencia): no depende del volumen
+    if(p>0.3&&this.prev<0.15&&e>2e-5&&t-this.last>0.25){this.last=t;this.port.postMessage(t)}
+    this.prev=p;return true}}
+registerProcessor("ke-beep",B);`;
+let calReady=null;function calWorklet(){return calReady||(calReady=ctx.audioWorklet.addModule(URL.createObjectURL(new Blob([BEEP_WORKLET],{type:"text/javascript"}))))}
+function finishCal(){
+  const c=CAL;CAL=null;const ds=[];
+  // votación: el atraso que hace coincidir más pitidos (±35 ms) con lo escuchado
+  let best=null;
+  for(const h of c.hits)for(const t of c.ts){const L=h-t;if(L<-0.05||L>1.5)continue;
+    const m=c.ts.map(tt=>c.hits.find(x=>Math.abs(x-tt-L)<0.035)).filter(x=>x!=null);
+    if(!best||m.length>best.n||(m.length===best.n&&L<best.L))best={L,n:m.length,d:c.ts.map(tt=>{const x=c.hits.find(y=>Math.abs(y-tt-L)<0.035);return x==null?null:x-tt}).filter(x=>x!=null)}}
+  if(best)ds.push(...best.d);
+  if(ds.length<3)return toast(`Solo escuché ${ds.length} de 7 pitidos. Sube el volumen del celular, quítate los audífonos y vuelve a calibrar.`,"err",7000);
+  ds.sort((a,b)=>a-b);const L=ds[ds.length>>1];
+  SYNC.cal[c.name]=+L.toFixed(3);try{localStorage.setItem("ke_sync_cal",JSON.stringify(SYNC.cal))}catch(e){}
+  updateSync();toast(`Sincronía calibrada: ${Math.round(L*1000)} ms (${ds.length}/7 pitidos). Ponte los audífonos y canta.`,"ok",6000);
+}
 // el PC informa a los teléfonos qué suena y dónde (posición sin atrasar)
 let lastPlayMsg=0;
 function sendPlay(force){
@@ -509,8 +554,9 @@ async function phoneStop(){try{await api("phonemic/stop",{})}catch(e){}PH.active
 function renderPhoneList(){const el=$("phList");if(!el)return;
   el.innerHTML=PH.phones.length?PH.phones.map(p=>`<div class="phrow">${icon("smartphone",16)} <b>${esc(p.name)}</b><span class="sub">micrófono ${p.slot}</span>${mic&&mic.key==="p"+p.slot?'<span class="tagok">puntúa</span>':`<button class="btn sm" data-use="p${p.slot}">Puntuar con este</button>`}</div>`).join("")
     :`<p class="sub">Esperando teléfonos… (hasta 4, para duetos)</p>`;
-  el.insertAdjacentHTML("beforeend",`<div class="phsync"><div id="phSync" class="sub"></div><label class="sub">Ajuste fino <input type="range" id="phSyncAdj" min="-300" max="300" step="10" value="${SYNC.manual}"> <span id="phSyncV">${SYNC.manual} ms</span></label></div>`);
+  el.insertAdjacentHTML("beforeend",`<div class="phsync"><div id="phSync" class="sub"></div><button class="btn sm pri" id="phCal">Calibrar sincronía</button> <label class="sub">Ajuste fino <input type="range" id="phSyncAdj" min="-300" max="300" step="10" value="${SYNC.manual}"> <span id="phSyncV">${SYNC.manual} ms</span></label></div>`);
   $("phSyncAdj").oninput=e=>{SYNC.manual=+e.target.value;$("phSyncV").textContent=SYNC.manual+" ms";try{localStorage.setItem("ke_sync_ms",SYNC.manual)}catch(x){}updateSync()};updateSync();
+  $("phCal").onclick=calibrate;
   el.querySelectorAll("[data-use]").forEach(b=>b.onclick=()=>{useMic(b.dataset.use);renderPhoneList()})}
 async function phoneDialog(){
   if(!PH.active&&!(await phoneStart()))return;

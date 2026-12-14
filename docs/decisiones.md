@@ -227,3 +227,7 @@ El modo fiesta y la segunda pantalla quedan **incluidos en la versión de Steam*
 ## 2.11.3 — Arreglo: "Buscar actualizaciones" abría la página de GitHub
 - El Release se creaba público antes de terminar de subir el instalador (~1,5 GB): durante esos minutos la app veía una versión sin instalador y abría la página de GitHub. Ahora se sube como borrador y se publica (`draft=false`, `make_latest`) recién con el instalador arriba.
 - La app, si alguna vez ve una versión sin instalador, avisa "se está terminando de publicar, vuelve en unos minutos" en vez de abrir el navegador.
+
+## 2.12.0 — Calibración acústica de la latencia del teléfono
+- La estimación anterior (latencia que informa el navegador del teléfono + red) se quedaba corta: Android suele informar mucho menos que el retraso real de audio. Nuevo botón "Calibrar sincronía" (panel del Teléfono): el teléfono toca 7 pitidos de 3 kHz en instantes exactos de su copia de la canción (separación irregular), y un AudioWorklet en el PC (`ke-beep`, Goertzel por bloque, flanco de subida de la pureza a 3 kHz) marca con el reloj de audio cuándo llegan por ese micrófono. Votación: el atraso que hace coincidir más pitidos (±35 ms). Se guarda por nombre de teléfono y tiene prioridad sobre la estimación (a la que ahora se suman 80 ms).
+- HTTPS se mantiene: los navegadores solo permiten el micrófono en páginas seguras; por HTTP en la red local el micrófono quedaría bloqueado. El aviso de "no es privada" se acepta una vez por teléfono.
