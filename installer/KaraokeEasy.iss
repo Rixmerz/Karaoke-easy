@@ -1,4 +1,4 @@
-#define AppName "Karaoke Easy"
+﻿#define AppName "Karaoke Easy"
 #ifndef AppVersion
   #define AppVersion "1.0.0"
 #endif
@@ -93,9 +93,11 @@ Name: "{autodesktop}\{#AppName}"; Filename: "{#MainExe}"; Tasks: desktopicon
 ; si no, la app ofrece un botón "Permitir conexión" que pide el permiso al usarlo.
 Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall delete rule name=""Karaoke Easy (micrófono del teléfono)"""; Flags: runhidden; Check: IsAdminInstallMode
 Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall add rule name=""Karaoke Easy (micrófono del teléfono)"" dir=in action=allow program=""{app}\engine\KaraokeEngine.exe"" enable=yes profile=any protocol=TCP"; Flags: runhidden; Check: IsAdminInstallMode
-Filename: "{#MainExe}"; Description: "{cm:LaunchProgram,{#AppName}}"; Flags: nowait postinstall skipifsilent
+; runasoriginaluser: la app NO debe quedar abierta como administrador (el instalador sí lo es). Una ventana
+; elevada no aparece para compartir en Meet/Zoom/Chrome, ni acepta arrastrar archivos desde el Explorador.
+Filename: "{#MainExe}"; Description: "{cm:LaunchProgram,{#AppName}}"; Flags: nowait postinstall skipifsilent runasoriginaluser
 ; actualización automática desde la app (/RELAUNCH): volver a abrirla al terminar
-Filename: "{#MainExe}"; Flags: nowait; Check: ShouldRelaunch
+Filename: "{#MainExe}"; Flags: nowait runasoriginaluser; Check: ShouldRelaunch
 
 [Code]
 function ShouldRelaunch: Boolean;
